@@ -1,0 +1,40 @@
+# Great Plains Properties — Cloudflare Worker. Serves the built app from ./dist and the API from /api/*.
+# Deployed by Cloudflare Workers Builds from GitHub (MichaelCaiazza/GreatPlainsProperties): every push to main builds
+# and deploys. Deploy command: npx wrangler deploy (it runs the build below first). See SETUP.md.
+# A separate Worker and database from the original DealDesk, which keeps running untouched.
+name = "greatplainsproperties"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[build]
+command = "npm run build"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# Page visits to /api/... and /auth/... go to the Worker, not the single-page fallback (sign-in redirects need this).
+run_worker_first = ["/api/*", "/auth/*"]
+
+[[d1_databases]]
+binding = "DB"                 # worker.js reads env.DB: keep this name
+database_name = "greatplainsproperties"
+database_id = "PASTE-YOUR-DATABASE-ID-HERE"   # D1 › greatplainsproperties › Settings › Database ID (SETUP.md › 1)
+
+# AI (✦ features): Cloudflare Workers AI. Free daily allowance, no key. Remove these two lines to switch AI off.
+[ai]
+binding = "AI"
+
+[vars]
+# Who may sign in: a comma-separated list of emails, or "*" for anyone. Checked on every request.
+ALLOWED_EMAILS = "mike.caiazza13@gmail.com, m.caiazza@outlook.com"
+BLOCKED_EMAILS = ""
+# Public sign-in app IDs (not secrets): Signal's own Google and Microsoft registrations, reused. Each needs this
+# site's callback address added to it (SETUP.md › 4).
+GOOGLE_CLIENT_ID = "365661224749-g1iurnvddsioje964t1ei2s5b097f0s1.apps.googleusercontent.com"
+MS_CLIENT_ID = "b31582ed-44c2-43f6-89f0-1a5a95fe8949"
+# Secrets, never in this file:
+#   npx wrangler secret put TOKEN_KEY             (any long random text: signs sessions, encrypts the RentCast key)
+#   npx wrangler secret put GOOGLE_CLIENT_SECRET
+#   npx wrangler secret put MS_CLIENT_SECRET      (optional: only for Sign in with Microsoft)
+#   npx wrangler secret put RENTCAST_KEY          (optional: otherwise paste it in Settings)

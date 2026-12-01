@@ -1,0 +1,125 @@
+// The Worker against a real SQLite database (node:sqlite) standing in for D1, with the same schema.sql.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import worker from '../worker.js'
+import { sessionCookie, isAllowed } from '../worker/auth.js'
+import { lookup, kv, shape } from '../worker/lookup.js'
+import { seal, unseal } from '../worker/sign.js'
+
+function fakeD1() {
+  const db = new DatabaseSync(':memory:')
+  db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'))
+  const stmt = (sql, args = []) => ({
+    bind: (...a) => stmt(sql, a),
+    first: async () => db.prepare(sql).get(...args) ?? null,
+    all: async () => ({ results: db.prepare(sql).all(...args) }),
+    run: async () => { db.prepare(sql).run(...args); return { success: true } },
+    _exec: () => (/^\s*select/i.test(sql) ? { results: db.prepare(sql).all(...args) } : (db.prepare(sql).run(...args), { results: [] })),
+  })
+  return { prepare: (sql) => stmt(sql), batch: async (list) => list.map((s) => s._exec()) }
+}
+const ENV = () => ({ DB: fakeD1(), TOKEN_KEY: 'test-key-please-change', ALLOWED_EMAILS: 'mike@example.com', ASSETS: { fetch: async () => new Response('app') } })
+async function call(env, path, { method = 'GET', body, email = 'mike@example.com' } = {}) {
+  const cookie = email ? (await sessionCookie(env, email, 'Mike')).split(';')[0] : ''
+  const r = await worker.fetch(new Request(`https://deals.test${path}`, { method, headers: { cookie, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }), env)
+  return { status: r.status, body: await r.json().catch(() => null) }
+}
+
+test('sign-in: only allowed emails get in; no cookie is 401', async () => {
+  const env = ENV()
+  assert.equal((await call(env, '/api/whoami', { email: null })).status, 401)
+  assert.equal((await call(env, '/api/whoami', { email: 'someone@else.com' })).status, 401)
+  const ok = await call(env, '/api/whoami')
+  assert.equal(ok.status, 200); assert.equal(ok.body.email, 'mike@example.com')
+  assert.equal(isAllowed({ ALLOWED_EMAILS: '*', BLOCKED_EMAILS: 'bad@x.com' }, 'bad@x.com'), false)
+})
+
+test('records: put, pull, delete, and each user sees only their own', async () => {
+  const env = { ...ENV(), ALLOWED_EMAILS: '*' }
+  const put = await call(env, '/api/batch', { method: 'POST', body: { ops: [{ op: 'put', col: 'deals', id: 'd1', data: { address: '1 Main' } }, { op: 'put', col: 'settings', id: 'x', data: { theme: 'dark' } }] } })
+  assert.equal(put.status, 200)
+  const all = await call(env, '/api/all')
+  assert.equal(all.body.deals[0].address, '1 Main')
+  assert.equal(all.body.settings.theme, 'dark')
+  assert.ok(all.body.at > 0)
+  assert.equal((await call(env, '/api/all', { email: 'other@x.com' })).body.deals.length, 0)
+  await call(env, '/api/batch', { method: 'POST', body: { ops: [{ op: 'del', col: 'deals', id: 'd1' }] } })
+  const after = await call(env, '/api/all')
+  assert.equal(after.body.deals.length, 0)
+  assert.equal(after.body.deleted[0].id, 'd1')
+})
+
+test('a change built on an old version is refused as stale', async () => {
+  const env = ENV()
+  const first = await call(env, '/api/batch', { method: 'POST', body: { ops: [{ op: 'put', col: 'deals', id: 'd1', data: { notes: 'a' } }] } })
+  const v = first.body.results[0].updatedAt
+  await new Promise((r) => setTimeout(r, 5))
+  await call(env, '/api/batch', { method: 'POST', body: { ops: [{ op: 'put', col: 'deals', id: 'd1', data: { notes: 'b' }, base: v }] } })
+  const stale = await call(env, '/api/batch', { method: 'POST', body: { ops: [{ op: 'put', col: 'deals', id: 'd1', data: { notes: 'c' }, base: v }] } })
+  assert.equal(stale.body.results[0].stale, true)
+  assert.equal((await call(env, '/api/all')).body.deals[0].notes, 'b')
+})
+
+test('pull pages and since', async () => {
+  const env = ENV()
+  const ops = Array.from({ length: 60 }, (_, i) => ({ op: 'put', col: 'deals', id: `d${String(i).padStart(2, '0')}`, data: {} }))
+  const r = await call(env, '/api/batch', { method: 'POST', body: { ops } })
+  const p1 = await call(env, '/api/all?limit=50')
+  assert.equal(p1.body.deals.length, 50); assert.ok(p1.body.more)
+  const p2 = await call(env, `/api/all?limit=50&after=${encodeURIComponent(p1.body.more)}`)
+  assert.equal(p2.body.deals.length, 10); assert.equal(p2.body.more, undefined)
+  assert.equal((await call(env, `/api/all?since=${r.body.results[0].updatedAt}`)).body.deals.length, 0)
+})
+
+test('bad batches are turned away', async () => {
+  const env = ENV()
+  assert.equal((await call(env, '/api/batch', { method: 'POST', body: { ops: [{ op: 'put', col: 'secrets', id: 'x' }] } })).status, 400)
+  assert.equal((await call(env, '/api/batch', { method: 'POST', body: { ops: [] } })).status, 400)
+})
+
+test('RentCast key: stored sealed, never returned, masked in /api/keys', async () => {
+  const env = ENV()
+  await call(env, '/api/keys', { method: 'PUT', body: { rentcast: 'rc_secret_1234' } })
+  const k = await call(env, '/api/keys')
+  assert.deepEqual(k.body.rentcast, { set: true, masked: '••••••1234', fromEnv: false })
+  const raw = await env.DB.prepare('SELECT value FROM server_kv WHERE key = ?').bind('rentcast_key').first()
+  assert.ok(!raw.value.includes('rc_secret'))
+  assert.equal(await unseal(env, await seal(env, 'x')), 'x')
+})
+
+test('lookup: three RentCast calls shaped, cached, counted; no key says so', async () => {
+  const env = ENV()
+  const store = kv(env, 'mike@example.com')
+  const noKey = await lookup(env, store, { address: '1 Main St' })
+  assert.equal(noKey.body.needsKey, true)
+  env.RENTCAST_KEY = 'k'
+  const calls = []
+  const fake = async (u) => {
+    calls.push(u)
+    if (u.includes('/properties')) return new Response(JSON.stringify([{ formattedAddress: '1 Main St, Wichita, KS', bedrooms: 3, bathrooms: 1, squareFootage: 1100, yearBuilt: 1952, propertyType: 'Single Family', propertyTaxes: { 2025: { total: 1800 } } }]))
+    if (u.includes('/rent/')) return new Response(JSON.stringify({ rent: 1250, rentRangeLow: 1100, rentRangeHigh: 1400, comparables: [{ formattedAddress: '2 Main', price: 1200, distance: 0.123 }] }))
+    return new Response(JSON.stringify({ price: 140000, priceRangeLow: 120000, priceRangeHigh: 160000, comparables: [] }))
+  }
+  const r = await lookup(env, store, { address: '1 Main St' }, fake, 1_000_000)
+  assert.equal(r.status, 200)
+  assert.equal(r.body.property.propertyTaxes, 1800)
+  assert.equal(r.body.rent.estimate, 1250)
+  assert.equal(r.body.rent.comps[0].distance, 0.12)
+  assert.equal(r.body.value.estimate, 140000)
+  assert.match(calls[1], /bedrooms=3/)
+  assert.equal(r.body.calls, 3)
+  const again = await lookup(env, store, { address: '1  main st' }, fake, 1_000_500)
+  assert.equal(again.body.cached, true)
+  assert.equal(calls.length, 3)
+})
+
+test('shape tolerates an empty answer', () => {
+  assert.deepEqual(shape('x', [], null, null), { address: 'x', property: null, rent: null, value: null })
+})
+
+test('everything else is the app', async () => {
+  const r = await worker.fetch(new Request('https://deals.test/deals/abc'), ENV())
+  assert.equal(await r.text(), 'app')
+})

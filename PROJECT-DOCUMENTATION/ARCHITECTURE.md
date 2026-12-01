@@ -1,0 +1,48 @@
+# Architecture
+
+```
+Browser (React 19, Vite)                         Cloudflare Worker (worker.js)
+  src/ui  pages ── useStore() ── src/state/store.jsx      /auth/*  worker/auth.js   Google / Microsoft sign-in, session cookie
+                     │  reducer, stamps updatedAt          /api/all, /api/batch       records table (D1)
+                     ├─ src/storage/local.js  (device)     /api/lookup  worker/lookup.js  RentCast, cached 30 days
+                     └─ src/storage/cloud.js  (sync) ───►  /api/keys                  server_kv table (sealed key)
+  src/model  pure logic (analyze, schema, smart, sync, ai)        /api/ai      Workers AI (model chosen in worker.js only)
+```
+
+## Rules the code keeps
+
+- **Pure logic lives in `src/model`**: no React, no DOM, no fetch. Everything there is tested in `tests/model.test.js`.
+- **One store.** Pages read with `useStore()` and change things only by dispatching `'domain/verb'` actions.
+- **Local-first.** Every change is saved on the device at once; `cloud.js` sends it to the Worker within a second and
+  pulls other devices' changes on focus, every two minutes and on reconnect. Offline just queues.
+- **No overwriting newer work.** Each change carries `base`, the server's save time of the record as the device last
+  saw it. The server refuses a change built on an older version ("stale") and the device takes the server's copy.
+- **Records are cleaned on the way in.** `normalizeDeal` / `normalizeSettings` run on load, import and every merge; a
+  field they don't copy is dropped.
+- **The engine owns the math; AI owns judgment.** `ai.js` hands the model the engine's numbers as facts. Pages call
+  `askAI()`, never a model provider.
+- **Secrets never reach the browser.** The RentCast key is sealed with AES-GCM (TOKEN_KEY) in `server_kv`, which
+  `/api/all` never reads.
+
+## The engine (`src/model/analyze.js`)
+
+1. `resolve(deal, settings)`: every figure the strategies need, and where each came from, in this order:
+   what actually happened → typed on the deal → asking price / lookup → your rate → your defaults → built-in defaults.
+2. `RUN.brrrr | hold | flip | wholesale(p)`: one strategy at one price. Returns pass/fail, the checks behind it,
+   a one-line read, every metric.
+3. `maxOffer(id, p)`: the highest price (to $500) that still passes, by bisection (every strategy only gets worse
+   as the price rises). Wholesale is exact. When no price works it says which target blocks it.
+4. `analyze(deal, settings)`: all four, the best (highest max offer), the verdict (meets criteria / above max offer
+   by under 15% / below criteria / pending data), stress tests on the planned or best strategy, and warnings.
+
+## Sync protocol in one paragraph
+
+Collections are listed once in `schema.js` (`COLLECTIONS`, today just `deals`) and once in `worker.js`; they must
+agree. `diffState` turns a local change into put/del ops; `coalesce` keeps one op per record in the outbox;
+`POST /api/batch` applies up to 100; `GET /api/all?since=` returns pages of what changed (500 a page). Once a day,
+and whenever the server refused something, the pull reads everything, which is also when records the server has
+never seen are sent up.
+
+## What's deliberately not here
+
+Contacts, campaigns, loans, entities, deadlines, to-dos. Great Plains Properties does leads and deals only.

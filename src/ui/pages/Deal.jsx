@@ -1,0 +1,327 @@
+// One deal, start to finish: the read (verdict and max offer for all four strategies), the numbers behind it, the
+// lookup, ✦ Read this deal, and — once it's yours — what actually happened against what you projected.
+import React, { useEffect, useRef, useState } from 'react'
+import { useStore, useSync } from '../../state/store.jsx'
+import { SOURCES, STAGE_DEFS, stagesFor, stageLabel, DEAL_INPUTS, ASSUMPTIONS, actualsFor, strategyLabel, LINKS, DEFAULTS, houseOf } from '../../model/schema.js'
+import { dealCsv, csvName } from '../../model/csv.js'
+import { REHAB_LEVELS, rehabEstimate, offerDraft, offerRequest, LINK_URL, isStale } from '../../model/smart.js'
+import { usd, shortDate } from '../../model/fmt.js'
+import { analyze, buyBoxChecks } from '../../model/analyze.js'
+import { readDealRequest, parseRead } from '../../model/ai.js'
+import { askAI } from '../../storage/api.js'
+import { go, back } from '../nav.js'
+import { changeDeal } from '../undo.js'
+import { Icon, NumField, TextField, Select, Panel, Chip, ConfirmButton, Tip } from '../components/ui.jsx'
+import { useAnalysis, VerdictChip, LookupButton } from '../components/deal.jsx'
+
+export default function Deal({ id }) {
+  const { state, dispatch } = useStore()
+  const deal = state.deals.find((d) => d.id === id)
+  const a = useAnalysis(deal)
+  if (!deal) return <div className="page"><div className="empty"><p>Deal not found.</p><button type="button" className="btn" onClick={() => go('deals')}>Go to the pipeline</button></div></div>
+  const box = buyBoxChecks(deal, a.p, state.settings.buyBox)
+  const upd = (patch) => dispatch({ type: 'deal/update', id, patch })
+  const roadIndex = stagesFor(deal.strategy).indexOf(deal.stage)
+  const owned = roadIndex >= stagesFor(null).indexOf('contract') || STAGE_DEFS[deal.stage].done
+
+  return (
+    <div className="page deal">
+      <div className="deal-top">
+        <button type="button" className="btn ghost sm" onClick={() => back(deal.stage === 'lead' ? 'leads' : 'deals')}><Icon name="back" size={18} />Back</button>
+        <div className="deal-top-acts">
+          <button type="button" className="btn ghost sm" title="Download this analysis as a CSV spreadsheet" onClick={() => {
+            const blob = new Blob([dealCsv(deal, a, state.settings)], { type: 'text/csv;charset=utf-8' })
+            const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: csvName(deal) })
+            document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+          }}><Icon name="download" size={18} />Export CSV</button>
+          <button type="button" className={`btn ghost sm icon-only flag ${deal.flagged ? 'on' : ''}`} aria-pressed={deal.flagged} title={deal.flagged ? 'Pinned' : 'Pin'} aria-label={deal.flagged ? 'Unpin' : 'Pin'} onClick={() => upd({ flagged: !deal.flagged })}><Icon name="pin" size={19} /></button>
+          <ConfirmButton confirm="Delete" title="Delete this deal?" message={deal.address || 'This deal'} label="Delete deal" className="sm icon-only" onConfirm={() => { changeDeal(dispatch, deal, { type: 'deal/remove', id }, `Deleted ${String(deal.address || 'deal').split(',')[0]}`); back('deals') }}><Icon name="trash" size={19} /></ConfirmButton>
+        </div>
+      </div>
+
+      <header className="deal-head">
+        <textarea className="title-input" rows={1} value={deal.address} placeholder="Address" onChange={(e) => upd({ address: e.target.value.replace(/\n/g, ' ') })} aria-label="Address" />
+        <div className="deal-head-row">
+          <StagePicker deal={deal} dispatch={dispatch} />
+          <Select className="inline" value={deal.source} onChange={(v) => upd({ source: v })} options={[{ value: '', label: 'Source', menuLabel: 'None' }, ...SOURCES.map((s) => ({ value: s, label: s }))]} />
+        </div>
+        <QuickLinks deal={deal} links={state.settings.links} stale={state.settings.smart.staleNudge && isStale(deal, state.settings.smart.staleDays)} />
+        {deal.stage === 'killed' && <TextField value={deal.killedReason} onChange={(v) => upd({ killedReason: v })} placeholder="Reason declined" />}
+      </header>
+
+      <section className={`verdict-band ${a.verdict}`}>
+        <div className="vb-main">
+          <div className="vb-h"><VerdictChip verdict={a.verdict} /></div>
+          <p>{a.summary}</p>
+        </div>
+        <div className="vb-nums">
+          <div><span className="k">{a.from.purchase === 'asking' ? 'Asking' : 'Price'}</span><span className="v">{usd(a.p.purchase)}</span></div>
+          <div><span className="k">Best max offer</span><span className="v copper">{a.best ? usd(a.strategies.find((s) => s.id === a.best).maxOffer) : '—'}</span></div>
+        </div>
+      </section>
+      {box.length > 0 && <div className="box-checks">{box.map((c) => <Chip key={c.text} tone={c.ok ? 'good' : 'warn'}>{c.text}</Chip>)}</div>}
+      {a.warnings.length > 0 && <ul className="warnings">{a.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+
+      <div className="strategies">
+        {a.strategies.map((s) => <StrategyCard key={s.id} s={s} best={a.best === s.id} chosen={deal.strategy === s.id} price={a.p.purchase} onChoose={() => upd({ strategy: deal.strategy === s.id ? null : s.id })} />)}
+      </div>
+
+      <div className="deal-cols">
+        <div className="deal-col">
+          <Numbers deal={deal} a={a} dispatch={dispatch} />
+          {a.stress.length > 0 && (
+            <Panel title={`Stress test · ${strategyLabel(a.focus)}`} tip="One thing going wrong at a time, then all at once.">
+              <table className="table">
+                <tbody>{a.stress.map((t) => <tr key={t.label} className={t.label.startsWith('All') ? 'total' : ''}><td>{t.label}</td><td className="num">{t.unit === '/mo' ? `${usd(t.value)}/mo` : usd(t.value)}</td><td className="num"><Chip tone={t.pass ? 'good' : 'bad'}>{t.pass ? 'Holds' : 'Misses'}</Chip></td></tr>)}</tbody>
+              </table>
+            </Panel>
+          )}
+          {owned && deal.strategy && <Actuals deal={deal} dispatch={dispatch} />}
+        </div>
+        <div className="deal-col">
+          <AiRead deal={deal} a={a} upd={upd} auto={state.settings.smart.autoRead && deal.stage !== 'lead' && deal.stage !== 'killed'} />
+          {deal.stage !== 'killed' && !STAGE_DEFS[deal.stage].done && <OfferDraft deal={deal} a={a} />}
+          <Lookup deal={deal} />
+          <Panel title="Notes"><TextField multiline rows={5} value={deal.notes} onChange={(v) => upd({ notes: v })}  /></Panel>
+          <Panel title="History">
+            <ol className="history">{[...deal.stageHistory].reverse().map((h, i) => <li key={i}><span>{stageLabel(h.stage)}</span><span className="dim">{shortDate(h.at)}</span></li>)}</ol>
+          </Panel>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function StagePicker({ deal, dispatch }) {
+  const road = stagesFor(deal.strategy)
+  const ids = [...road, ...(road.includes(deal.stage) || deal.stage === 'killed' ? [] : [deal.stage]), 'killed']
+  return <Select className="inline stage" value={deal.stage} onChange={(v) => dispatch({ type: 'deal/stage', id: deal.id, stage: v })} options={ids.map((s) => ({ value: s, label: stageLabel(s) }))} />
+}
+
+function StrategyCard({ s, best, chosen, price, onChoose }) {
+  const [open, setOpen] = useState(false)
+  if (!s.ready) return (
+    <div className="strat off">
+      <div className="strat-h"><h3>{s.label}</h3></div>
+      <p className="dim">Needs {s.missing.join(' and ')}.</p>
+    </div>
+  )
+  return (
+    <div className={`strat ${best ? 'best' : ''} ${chosen ? 'chosen' : ''}`}>
+      <div className="strat-h">
+        <h3>{s.label}</h3>
+        {best && <span className="best-tag">Best</span>}
+      </div>
+      <div className="strat-offer">
+        <span className="k">Max offer</span>
+        <span className="v">{s.maxOffer != null ? usd(s.maxOffer) : 'None'}</span>
+        {s.room != null && <span className={`room ${s.room >= 0 ? 'good' : 'bad'}`}>{s.room >= 0 ? `${usd(s.room)} under` : `${usd(-s.room)} over`}</span>}
+      </div>
+      {s.at && <ul className="checks">{s.at.checks.map((c) => <li key={c.label} className={c.ok ? 'ok' : 'no'}><Icon name={c.ok ? 'check' : 'x'} size={14} /><span>{c.text}</span></li>)}</ul>}
+      <div className="strat-acts">
+        <button type="button" className={`btn sm ${chosen ? 'chosen' : ''}`} aria-pressed={chosen} onClick={onChoose}>{chosen ? <><Icon name="check" size={14} />Selected strategy</> : 'Select strategy'}</button>
+        {s.at && <button type="button" className="btn ghost sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide details' : 'Details'}</button>}
+      </div>
+      {open && s.at && <p className="strat-line">{s.at.headline}</p>}
+      {open && s.at && <dl className="metrics">{s.at.metrics.map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</dl>}
+    </div>
+  )
+}
+
+function Numbers({ deal, a, dispatch }) {
+  const set = (key) => (value) => dispatch({ type: 'deal/input', id: deal.id, key, value })
+  const overrides = ASSUMPTIONS.filter((x) => deal.inputs[x.key] != null)
+  const fmtVal = (v, unit) => (v == null ? '' : unit?.startsWith('$') ? usd(v).replace('$', '') : String(Number(v.toFixed(2))))
+  const groups = [...new Set(ASSUMPTIONS.map((x) => x.group))]
+  return (
+    <Panel title="Numbers" tip="Blank boxes use the grey value: asking price, lookup, or your defaults.">
+      <div className="field-grid">
+        <NumField label="Asking" unit="$" value={deal.asking} onChange={(v) => dispatch({ type: 'deal/update', id: deal.id, patch: { asking: v } })} />
+        {DEAL_INPUTS.map((f) => (
+          <NumField key={f.key} label={f.label} unit={f.unit} tip={f.tip} value={deal.inputs[f.key] ?? null} onChange={set(f.key)}
+            placeholder={deal.inputs[f.key] == null ? fmtVal(a.p[f.key], f.unit) : undefined}
+            hint={a.from[f.key] === 'actual' && deal.inputs[f.key] != null ? `Actual: ${usd(a.p[f.key])}` : null} />
+        ))}
+      </div>
+      <RehabEstimate deal={deal} dispatch={dispatch} />
+      <details className="fold">
+        <summary>Assumptions{overrides.length ? <span className="count">{overrides.length} changed</span> : null}</summary>
+        {groups.map((g) => (
+          <div key={g} className="fold-group">
+            <h4>{g}</h4>
+            <div className="field-grid">
+              {ASSUMPTIONS.filter((x) => x.group === g).map((x) => (
+                <NumField key={x.key} label={x.label} unit={x.unit} tip={x.tip} value={deal.inputs[x.key] ?? null} onChange={set(x.key)} changed={deal.inputs[x.key] != null}
+                  placeholder={deal.inputs[x.key] == null ? fmtVal(a.p[x.key], x.unit) : undefined} />
+              ))}
+            </div>
+          </div>
+        ))}
+        {overrides.length > 0 && <button type="button" className="btn ghost sm" onClick={() => dispatch({ type: 'deal/clearInputs', id: deal.id, keys: overrides.map((x) => x.key) })}>Reset</button>}
+      </details>
+    </Panel>
+  )
+}
+
+// ✦ Estimate rehab from the size and age of the house, at your $/sq ft for each level.
+function RehabEstimate({ deal, dispatch }) {
+  const { state } = useStore()
+  const house = houseOf(deal)
+  const a = { ...DEFAULTS, ...state.settings.assumptions }
+  const [picked, setPicked] = useState(null)
+  if (!house.sqft) return <p className="rehab-est dim small"><span className="ai-star">✦</span> The rehab estimator needs square footage. Run a property lookup.</p>
+  const pick = (lvl) => { const e = rehabEstimate(house, lvl, a); setPicked({ lvl, ...e }); dispatch({ type: 'deal/input', id: deal.id, key: 'rehab', value: e.amount }) }
+  return (
+    <div className="rehab-est">
+      <span className="small"><span className="ai-star">✦</span> Rehab estimator</span>
+      <div className="seg-mini" role="group" aria-label="Rehab level">
+        {REHAB_LEVELS.map(([v, l]) => <button key={v} type="button" className={picked?.lvl === v || (!picked && house.condition === v) ? 'on' : ''} onClick={() => pick(v)} title={usd(rehabEstimate(house, v, a).amount)}>{l}</button>)}
+      </div>
+      {picked && <span className="dim small">{usd(picked.amount)} · {picked.basis}</span>}
+    </div>
+  )
+}
+
+function Actuals({ deal, dispatch }) {
+  const { state } = useStore()
+  const a = useMemo(() => analyze({ ...deal, actuals: {} }, state.settings), [deal, state.settings]) // the projection, before reality
+  const s = a.strategies.find((x) => x.id === deal.strategy)
+  const est = { purchase: a.p.purchase, rehab: a.p.rehab, rent: a.p.rent, arv: a.p.arv, salePrice: a.p.arv, assignFee: s?.at?.n?.fee ?? null }
+  return (
+    <Panel title="Actuals" tip="Fill these in as they happen. They replace the estimates.">
+      <div className="field-grid">
+        {actualsFor(deal.strategy).map((x) => {
+          const act = deal.actuals[x.key], e = est[x.key]
+          const diff = act != null && e != null ? act - e : null
+          const goodIfHigher = ['rent', 'arv', 'salePrice', 'assignFee'].includes(x.key)
+          return <NumField key={x.key} label={x.label} unit={x.key === 'rent' ? '$/mo' : '$'} value={act ?? null} onChange={(v) => dispatch({ type: 'deal/input', bag: 'actuals', id: deal.id, key: x.key, value: v })}
+            placeholder={e != null ? `est. ${usd(e).replace('$', '')}` : ''}
+            hint={diff == null ? null : <span className={(diff >= 0) === goodIfHigher || diff === 0 ? 'good' : 'bad'}>{diff === 0 ? 'On estimate' : `${diff > 0 ? '+' : '−'}${usd(Math.abs(diff))} vs estimate`}</span>} />
+        })}
+      </div>
+    </Panel>
+  )
+}
+
+// ✦ The address on the sites you use, and a nudge when the deal has sat still.
+function QuickLinks({ deal, links, stale }) {
+  const on = LINKS.filter(([k]) => links[k])
+  if (!deal.address || (!on.length && !stale)) return null
+  return (
+    <div className="quick-links">
+      {stale && <span className="tag warn"><span className="ai-star">✦</span> No stage change in {Math.floor((Date.now() - Date.parse(deal.stageHistory.at(-1).at)) / 864e5)} days</span>}
+      {on.map(([k, l]) => <a key={k} className="qlink" href={LINK_URL[k](deal.address)} target="_blank" rel="noreferrer">{l}<Icon name="external" size={13} /></a>)}
+    </div>
+  )
+}
+
+// ✦ Draft the offer: a plain email at the max offer, polished by AI when it's there. Copy it into your mail.
+function OfferDraft({ deal, a }) {
+  const sync = useSync()
+  const hosted = sync.mode === 'live' || sync.mode === 'offline'
+  const [text, setText] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+  const base = offerDraft(deal, a)
+  if (!base) return null
+  const draft = async () => {
+    setText(base); setMsg(null)
+    if (!hosted) return
+    setBusy(true)
+    try { const r = await askAI(offerRequest(deal, a, base)); if (/^\s*Subject:/i.test(r.text)) setText(r.text.trim()) } catch { setMsg('AI unavailable, here’s the plain draft.') } finally { setBusy(false) }
+  }
+  const copy = async () => { try { await navigator.clipboard.writeText(text); setMsg('Copied.') } catch { setMsg('Select the text and copy it.') } }
+  return (
+    <Panel className="ai" title={<><span className="ai-star">✦</span> Offer letter</>} tip="An offer email at the max offer for the selected strategy, or the best strategy if none is selected."
+      action={<button type="button" className="btn sm" disabled={busy} onClick={draft}>{busy ? 'Generating…' : text ? 'Regenerate' : 'Generate'}</button>}>
+      {text == null
+        ? <p className="dim">At {usd(a.strategies.find((x) => x.id === (deal.strategy || a.best)).maxOffer)}, the {strategyLabel(deal.strategy || a.best)} max offer.</p>
+        : <>
+          <TextField multiline rows={10} value={text} onChange={setText} ariaLabel="Offer email" />
+          <div className="btn-row"><button type="button" className="btn primary sm" onClick={copy}>Copy</button>{msg && <span className="note quiet">{msg}</span>}</div>
+        </>}
+    </Panel>
+  )
+}
+
+function AiRead({ deal, a, upd, auto }) {
+  const sync = useSync()
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(null)
+  const run = async () => {
+    setBusy(true); setErr(null)
+    try {
+      const r = await askAI(readDealRequest(deal, a))
+      upd({ ai: { text: r.text, at: new Date().toISOString(), model: r.model, sections: parseRead(r.text) } })
+    } catch (e) { setErr(e.message) } finally { setBusy(false) }
+  }
+  const s = deal.ai?.sections
+  const canRun = a.strategies.some((x) => x.ready)
+  // ✦ Read deals you pursue: once, the first time a pursued deal with numbers is opened without a read.
+  const tried = useRef(false)
+  useEffect(() => { if (auto && canRun && !s && !busy && !tried.current && sync.mode === 'live') { tried.current = true; run() } }, [auto, canRun, sync.mode])
+  return (
+    <Panel className="ai" title={<><span className="ai-star">✦</span> Deal review</>} tip="An AI second opinion: risks, due diligence and next steps. The figures come from the analysis engine, not the AI."
+      action={<button type="button" className="btn sm" disabled={busy || !canRun || sync.mode === 'local'} onClick={run}>{busy ? 'Reviewing…' : s ? 'Rerun review' : 'Run review'}</button>}>
+      {!s && !err && <p className="dim">{sync.mode === 'local' ? 'Available in the deployed app.' : canRun ? 'Risks, due diligence and next steps.' : 'Needs an ARV and rent.'}</p>}
+      {err && <p className="note bad">{err}</p>}
+      {s && (
+        <div className="ai-out">
+          {s.take && <p className="ai-take">{s.take}</p>}
+          {s.risks.length > 0 && <><h4>Risks</h4><ul>{s.risks.map((x) => <li key={x}>{x}</li>)}</ul></>}
+          {s.verify.length > 0 && <><h4>Due diligence</h4><ul>{s.verify.map((x) => <li key={x}>{x}</li>)}</ul></>}
+          {s.next && <><h4>Next step</h4><p>{s.next}</p></>}
+          <p className="dim small">{shortDate(deal.ai.at)}</p>
+        </div>
+      )}
+    </Panel>
+  )
+}
+
+function Range({ low, est, high, unit = '' }) {
+  if (!est) return <span className="dim">—</span>
+  const span = high - low, at = span > 0 ? ((est - low) / span) * 100 : 50
+  return (
+    <div className="range">
+      <div className="range-v">{usd(est)}{unit}</div>
+      {low && high ? <><div className="range-bar"><i style={{ left: `${Math.max(0, Math.min(100, at))}%` }} /></div><div className="range-ends"><span>{usd(low, { k: true })}</span><span>{usd(high, { k: true })}</span></div></> : null}
+    </div>
+  )
+}
+
+function Lookup({ deal }) {
+  const lk = deal.lookup, p = lk?.property
+  return (
+    <Panel title="Lookup" action={<LookupButton deal={deal} small />} tip="RentCast: property record, value and rent with comps. Cached 30 days.">
+      {lk && <>
+        <div className="estimates">
+          <div><span className="k">Value</span><Range low={lk.value?.low} est={lk.value?.estimate} high={lk.value?.high} /></div>
+          <div><span className="k">Rent</span><Range low={lk.rent?.low} est={lk.rent?.estimate} high={lk.rent?.high} unit="/mo" /></div>
+        </div>
+        {p && <dl className="facts">
+          {[['Beds / baths', p.beds != null ? `${p.beds} / ${p.baths ?? '?'}` : null], ['Square feet', p.sqft?.toLocaleString('en-US')], ['Built', p.yearBuilt], ['Type', p.propertyType],
+            ['Last sold', p.lastSalePrice ? `${usd(p.lastSalePrice)}${p.lastSaleDate ? `, ${shortDate(p.lastSaleDate)}` : ''}` : null], ['Taxes', p.propertyTaxes ? `${usd(p.propertyTaxes)}/yr` : null],
+            ['Owner', p.ownerOccupied === false ? 'Lives elsewhere' : p.ownerOccupied ? 'Lives there' : null]].filter(([, v]) => v != null && v !== '').map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}
+        </dl>}
+        <Comps title="Sale comps" list={lk.value?.comps} sold />
+        <Comps title="Rent comps" list={lk.rent?.comps} />
+        <p className="dim small">{lk.fetchedAt ? `Looked up ${shortDate(new Date(lk.fetchedAt).toISOString())}` : ''}</p>
+      </>}
+    </Panel>
+  )
+}
+
+function Comps({ title, list, sold }) {
+  if (!list?.length) return null
+  return (
+    <details className="fold">
+      <summary>{title}<span className="count">{list.length}</span></summary>
+      <table className="table comps">
+        <tbody>{list.map((c, i) => (
+          <tr key={i}><td><div>{String(c.address || '').split(',')[0]}</div><div className="dim small">{[c.beds != null && `${c.beds} bd`, c.baths != null && `${c.baths} ba`, c.sqft && `${c.sqft.toLocaleString('en-US')} sf`, c.distance != null && `${c.distance} mi`, sold && c.date && shortDate(c.date)].filter(Boolean).join(' · ')}</div></td>
+            <td className="num">{usd(c.price)}{sold ? '' : '/mo'}</td></tr>
+        ))}</tbody>
+      </table>
+    </details>
+  )
+}

@@ -1,0 +1,13 @@
+// The version lives here and only here. tools/build.mjs copies it into package.json and the service worker.
+export const VERSION = '0.2.5'
+
+// [version, 'YYYY-MM-DD', one sentence], newest first.
+export const CHANGELOG = [
+  ['0.2.5', '2026-11-28', 'On a phone, Search opens as the same floating popup near the top of the screen over the blurred page, as Signal’s does; tap outside to close.'],
+  ['0.2.4', '2026-11-28', 'Search opens as a popup over the blurred page, as Signal’s does, from the sidebar, the phone’s magnifier, Ctrl+F or ⌘F (Ctrl/⌘+K and / too). Fields and the add bar are borderless when focused.'],
+  ['0.2.3', '2026-11-28', 'On a phone, the tab bar slides between pages as Signal’s does: the page moves off toward the side you’re leaving and the next comes in from the side of the tab you tapped.'],
+  ['0.2.2', '2026-11-27', 'Owned properties get their own section on Pipeline with value, equity, rent and cash flow totals, and an Export CSV report. Standard industry wording on every button and label.'],
+  ['0.2.1', '2026-11-27', 'Renamed Great Plains Properties. Add lead opens a card over the blurred page, as Signal’s intake does; Settings has its own pages (General, Connections, Learn); lists without rules; green switches; the ✦ in Signal’s navy; export any deal’s analysis as a CSV spreadsheet.'],
+  ['0.2.0', '2026-11-27', 'Smart features marked ✦ (read pasted listings, look up new leads, read deals you pursue, estimate rehab, draft the offer, stale nudges), a welcome tour, Learn, Connections, accent colours, search, keyboard shortcuts, undo and motion.'],
+  ['0.1.0', '2026-11-25', 'First build of GPP Deals: leads and deals in one pipeline, every deal underwritten four ways with a max offer for each, address lookup, and ✦ Read this deal.'],
+]
