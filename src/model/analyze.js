@@ -202,14 +202,17 @@ const STRESS = {
   ],
 }
 export function stressTest(id, p) {
-  const defs = id === 'flip' ? STRESS.flip : id === 'wholesale' ? STRESS.wholesale : STRESS.rental
-  const rows = defs.map(([label, mod]) => {
-    const r = RUN[id]({ ...p, ...mod(p) })
-    return { label, value: r.key.value, unit: r.key.unit, pass: r.pass }
+  const defs = id === 'flip' ? STRESS.flip : id === 'wholesale' ? STRESS.wholesale : id === 'hold' ? STRESS.rental.filter(([l]) => !l.startsWith('Appraisal')) : STRESS.rental
+  // BRRRR has two targets, cash flow and cash left in, and some risks trade one for the other (a low appraisal caps
+  // the loan: a smaller payment, but more of your cash stuck), so its rows show both.
+  const row = (label, r) => ({
+    label, value: r.key.value, unit: r.key.unit, pass: r.pass,
+    text: id === 'brrrr' ? `${usd(r.n.cashFlow)}/mo · ${r.n.cashLeft > 0.5 ? `${usd(r.n.cashLeft)} left in` : 'all cash back'}` : r.key.unit === '/mo' ? `${usd(r.key.value)}/mo` : usd(r.key.value),
+    n: id === 'brrrr' ? { cashFlow: r.n.cashFlow, cashLeft: r.n.cashLeft } : undefined,
   })
+  const rows = defs.map(([label, mod]) => row(label, RUN[id]({ ...p, ...mod(p) })))
   const all = defs.reduce((acc, [, mod]) => ({ ...acc, ...mod(p) }), {})
-  const worst = RUN[id]({ ...p, ...all })
-  rows.push({ label: 'All of them at once', value: worst.key.value, unit: worst.key.unit, pass: worst.pass })
+  rows.push(row('All of them at once', RUN[id]({ ...p, ...all })))
   return rows
 }
 

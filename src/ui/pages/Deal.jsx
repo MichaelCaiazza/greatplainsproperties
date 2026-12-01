@@ -88,7 +88,7 @@ export default function Deal({ id }) {
           {a.stress.length > 0 && (
             <Panel title={`Stress test · ${strategyLabel(a.focus)}`} tip="One thing going wrong at a time, then all at once.">
               <table className="table">
-                <tbody>{a.stress.map((t) => <tr key={t.label} className={t.label.startsWith('All') ? 'total' : ''}><td>{t.label}</td><td className="num">{t.unit === '/mo' ? `${usd(t.value)}/mo` : usd(t.value)}</td><td className="num"><Chip tone={t.pass ? 'good' : 'bad'}>{t.pass ? 'Holds' : 'Misses'}</Chip></td></tr>)}</tbody>
+                <tbody>{a.stress.map((t) => <tr key={t.label} className={t.label.startsWith('All') ? 'total' : ''}><td>{t.label}</td><td className="num">{t.text}</td><td className="num"><Chip tone={t.pass ? 'good' : 'bad'}>{t.pass ? 'Holds' : 'Misses'}</Chip></td></tr>)}</tbody>
               </table>
             </Panel>
           )}

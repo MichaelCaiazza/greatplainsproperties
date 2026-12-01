@@ -51,7 +51,7 @@ export function dealCsv(deal, a, settings = {}, now = new Date()) {
   }
 
   if (a.stress.length) {
-    for (const t of a.stress) add(`Stress test: ${strategyLabel(a.focus)}`, t.label, t.value, t.unit === '/mo' ? 'USD per month' : 'USD', t.pass ? 'Holds' : 'Misses')
+    for (const t of a.stress) add(`Stress test: ${strategyLabel(a.focus)}`, t.label, t.value, t.unit === '/mo' ? 'USD per month' : 'USD', `${t.pass ? 'Holds' : 'Misses'}${t.n ? ` · ${t.text}` : ''}`)
   }
   for (const c of buyBoxChecks(deal, a.p, settings.buyBox || {})) add('Buy box', c.text, c.ok ? 'Inside' : 'Outside')
   for (const w of a.warnings) add('Warnings', w, '')

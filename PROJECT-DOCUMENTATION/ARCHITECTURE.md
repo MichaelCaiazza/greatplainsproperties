@@ -43,6 +43,12 @@ print (letter, one page, always on white) and the browser's Save as PDF.
 
 ## The engine (`src/model/analyze.js`)
 
+Checked by `tests/math.audit.mjs` (part of `npm test`; `npm run audit` prints the worked report): mortgage payments
+against published tables, BRRRR, flip and wholesale against DealDesk's engine (`tests/dealdesk-reference.mjs`, copied
+verbatim), the user's own deal by hand, and 2,000 random deals for max-offer edges and stress tests that never flatter
+a deal. BRRRR differs from DealDesk on purpose: DealDesk always borrows the full LTV; here the refinance returns your
+cash and stops, capped at the LTV, so the two agree exactly whenever the cap binds.
+
 1. `resolve(deal, settings)`: every figure the strategies need, and where each came from, in this order:
    what actually happened → typed on the deal → asking price / lookup → your rate → your defaults → built-in defaults.
 2. `RUN.brrrr | hold | flip | wholesale(p)`: one strategy at one price. Returns pass/fail, the checks behind it,

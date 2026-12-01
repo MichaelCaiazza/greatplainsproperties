@@ -36,7 +36,7 @@ export function reportData(deal, a, { scope = null, strategy = deal.strategy, no
 
   const ready = !!s?.at
   const metrics = ready ? s.at.metrics.map(([label, value]) => ({ label, value })) : []
-  const stress = ready && a.focus === id ? a.stress.map((t) => ({ label: t.label, value: t.unit === '/mo' ? `${usd(t.value)}/mo` : usd(t.value), holds: t.pass })) : []
+  const stress = ready && a.focus === id ? a.stress.map((t) => ({ label: t.label, value: t.text, holds: t.pass })) : []
 
   const lines = (scope?.lines || []).filter((l) => l.amount > 0).map((l) => ({ label: l.label, condition: COND[l.condition] || '', amount: l.amount }))
   const rehab = lines.length ? { lines, subtotal: scope.subtotal, contingency: scope.contingency, total: scope.total } : null
