@@ -853,7 +853,7 @@ kbd { font: 600 11.5px var(--font); color: var(--text-2); background: var(--soft
 .print-report { --rp-ink: #1F2928; --rp-green: #2F4F4F; --rp-muted: #6E7572; --rp-rule: #E3DFD6; --rp-wash: #F6EFE3; --rp-copper: #B5661F; --rp-sage: #5D8A66;
   font-family: var(--font); color: var(--rp-ink); font-size: 9.5pt; line-height: 1.45; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .print-report * { box-sizing: border-box; }
-.rp-head { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 12pt; border-bottom: 1pt solid var(--rp-green); }
+.rp-head { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 9pt; border-bottom: 1pt solid var(--rp-green); }
 .rp-logo { height: 34pt; width: auto; display: block; }
 .rp-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2pt; color: var(--rp-muted); font-size: 8.5pt; }
 .rp-kicker { font-size: 7.5pt; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--rp-green); }
@@ -904,7 +904,7 @@ kbd { font: 600 11.5px var(--font); color: var(--text-2); background: var(--soft
 .rp-scope-total { display: flex; justify-content: flex-end; gap: 14pt; padding-top: 6pt; font-size: 9pt; }
 .rp-scope-total span { color: var(--rp-muted); }
 .rp-scope-total b { font-weight: 600; }
-.rp-logo { height: 38pt; }
+.rp-logo { height: 34pt; }
 .rp-table td:first-child { white-space: nowrap; }
 .rp-max em { font-style: normal; font-size: 8pt; color: var(--rp-muted); margin-top: 1pt; }
 .rp-stress dd { display: flex; align-items: baseline; gap: 8pt; }
@@ -928,3 +928,25 @@ kbd { font: 600 11.5px var(--font); color: var(--text-2); background: var(--soft
 .focus .strat-offer .v { font-size: 30px; }
 .focus-metrics { margin: 0; }
 @media (max-width: 760px) { .focus-body { grid-template-columns: 1fr; gap: 16px; } .focus { padding: 14px 14px 16px; } }
+
+/* Financing request sheet (shares the report's print styles) */
+.fin-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+.fin-borrower dd { font-size: 11pt !important; }
+.fin-borrower .fin-small { font-size: 9pt !important; padding-top: 2pt; }
+.fin-loan { align-items: flex-start; margin-bottom: 8pt !important; padding-top: 8pt !important; padding-bottom: 9pt !important; }
+.fin-loan p { margin-top: 2pt !important; font-size: 9.5pt !important; }
+.fin-ratenote { margin: -2pt 0 8pt !important; }
+.fin-total dt, .fin-total dd { font-weight: 600; color: var(--rp-ink) !important; }
+.fin-loan > div:first-child { flex: 1; }
+.fin-metrics { display: grid; grid-template-columns: repeat(5, auto); justify-content: start; gap: 3pt 22pt; margin: 6pt 0 0; }
+.fin-metrics div { display: flex; flex-direction: column; }
+.fin-metrics dt { font-size: 7pt; color: var(--rp-muted); }
+.fin-metrics dd { margin: 0; font-size: 9.5pt; font-weight: 500; font-variant-numeric: tabular-nums; }
+.fin-note { margin-left: 6pt; color: var(--rp-muted); font-size: 7.5pt; }
+.fin-exit { margin: 0 0 10pt; font-size: 9pt; }
+.fin-h2 { margin-top: 4pt !important; }
+.fin-quote { border: .75pt solid var(--rp-rule); border-radius: 6pt; padding: 7pt 14pt 9pt; break-inside: avoid; margin-top: -2pt; }
+.fin-blanks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8pt 12pt; margin-top: 2pt; }
+.fin-blanks div { display: flex; flex-direction: column; gap: 11pt; }
+.fin-blanks span { white-space: nowrap; font-size: 6.5pt; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--rp-muted); }
+.fin-blanks i { display: block; border-bottom: .75pt solid var(--rp-ink); opacity: .35; }

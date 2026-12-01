@@ -260,6 +260,7 @@ export function normalizeSettings(s = {}) {
     links: Object.fromEntries(LINKS.map(([k]) => [k, lk[k] !== false])),
     assumptions: numbers(o.assumptions, ASSUMPTION_KEYS),
     rehabCosts: costOverrides(o.rehabCosts),
+    contact: Object.fromEntries(['name', 'company', 'phone', 'email'].map((k) => [k, str(obj(o.contact)?.[k], 120)])), // on reports and financing requests
     buyBox: {
       maxPrice: numOrNull(bb.maxPrice),
       maxRehab: numOrNull(bb.maxRehab),

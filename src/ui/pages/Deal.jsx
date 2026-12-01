@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import StageFlow from '../components/StageFlow.jsx'
 import DealReport from '../components/DealReport.jsx'
+import FinancingSheet, { FinancingDialog } from '../components/FinancingSheet.jsx'
 import { reportData } from '../../model/report.js'
 import { buildScope } from '../../model/rehab.js'
 import { photoUrl } from '../../storage/api.js'
@@ -26,6 +27,7 @@ export default function Deal({ id }) {
   const a = useAnalysis(deal)
   const [printing, setPrinting] = useState(false)
   const [picking, setPicking] = useState(false)
+  const [fin, setFin] = useState(null) // null · 'pick' · 'dialog' · { requests }
   const sync = useSync()
   if (!deal) return <div className="page"><div className="empty"><p>Deal not found.</p><button type="button" className="btn" onClick={() => go('deals')}>Go to the pipeline</button></div></div>
   const box = buyBoxChecks(deal, a.p, state.settings.buyBox)
@@ -46,6 +48,7 @@ export default function Deal({ id }) {
             const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: csvName(deal) })
             document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 1000)
           }}><Icon name="download" size={18} />Export CSV</button>
+          {deal.strategy !== 'wholesale' && <button type="button" className="btn ghost sm" title="A one-page sheet for a lender or investor to quote a loan from. Print it or save it as a PDF." onClick={() => setFin(deal.strategy ? 'dialog' : 'pick')}><Icon name="file" size={18} />Financing request</button>}
           <button type="button" className="btn ghost sm" title="A one-page summary of the selected strategy for an investor, lender or partner. Print it or save it as a PDF." onClick={() => (deal.strategy ? setPrinting(true) : setPicking(true))}><Icon name="file" size={18} />Deal report</button>
           <button type="button" className={`btn ghost sm icon-only flag ${deal.flagged ? 'on' : ''}`} aria-pressed={deal.flagged} title={deal.flagged ? 'Pinned' : 'Pin'} aria-label={deal.flagged ? 'Unpin' : 'Pin'} onClick={() => upd({ flagged: !deal.flagged })}><Icon name="pin" size={19} /></button>
           <ConfirmButton confirm="Delete" title="Delete this deal?" message={deal.address || 'This deal'} label="Delete deal" className="sm icon-only" onConfirm={() => { changeDeal(dispatch, deal, { type: 'deal/remove', id }, `Deleted ${String(deal.address || 'deal').split(',')[0]}`); back('deals') }}><Icon name="trash" size={19} /></ConfirmButton>
@@ -104,6 +107,10 @@ export default function Deal({ id }) {
           </Panel>
         </div>
       </div>
+      {fin === 'pick' && <ReportStrategy a={a} financing onClose={() => setFin(null)} onPick={(id) => { upd({ strategy: id }); setFin('dialog') }} />}
+      {fin === 'dialog' && <FinancingDialog deal={deal} a={a} strategy={deal.strategy} contact={state.settings.contact} onClose={() => setFin((f) => (f === 'dialog' ? null : f))} onPrint={(requests) => setFin({ requests })} />}
+      {fin?.requests && <FinancingSheet deal={deal} a={a} strategy={deal.strategy} requests={fin.requests} contact={state.settings.contact} onDone={() => setFin(null)}
+        scope={buildScope({ photos: deal.photos, picks: deal.scope, house: houseOf(deal), costs: state.settings.rehabCosts, contingencyPct: a.p.rehabContingency ?? DEFAULTS.rehabContingency })} />}
       {picking && <ReportStrategy a={a} onClose={() => setPicking(false)} onPick={(id) => { upd({ strategy: id }); setPrinting(true) }} />}
       {printing && <DealReport onDone={() => setPrinting(false)} data={reportData(deal, a, { scope: buildScope({ photos: deal.photos, picks: deal.scope, house: houseOf(deal), costs: state.settings.rehabCosts, contingencyPct: a.p.rehabContingency ?? DEFAULTS.rehabContingency }) })}
         photos={sync.mode === 'live' || sync.mode === 'offline' ? [...deal.photos].sort((x, y) => (y.tags?.room === 'exterior') - (x.tags?.room === 'exterior')).slice(0, 3).map((p) => photoUrl(deal.id, p.id)) : []} />}
@@ -148,12 +155,13 @@ function StrategyFocus({ s, a, canSwitch, onSwitch }) {
 }
 
 // No strategy selected yet: the report is about one, so pick it first (it becomes the deal's strategy).
-function ReportStrategy({ a, onClose, onPick }) {
-  const [id, setId] = useState(a.best || 'flip')
+function ReportStrategy({ a, onClose, onPick, financing }) {
+  const choices = a.strategies.filter((s) => !financing || s.id !== 'wholesale')
+  const [id, setId] = useState(choices.find((s) => s.id === a.best)?.id || choices[0].id)
   return (
-    <Dialog title="Which strategy is the report for?" confirm="Make report" onClose={onClose} onConfirm={() => onPick(id)}>
-      <p className="dim">The report covers one strategy, the way you’d present it. This also selects it on the deal.</p>
-      <Select label="Strategy" value={id} onChange={setId} options={a.strategies.map((s) => ({ value: s.id, label: `${s.label}${s.ready && s.maxOffer != null ? ` · max offer ${usd(s.maxOffer)}` : s.ready ? '' : ' · needs numbers'}` }))} />
+    <Dialog title={financing ? 'Which strategy is the financing for?' : 'Which strategy is the report for?'} confirm="Continue" onClose={onClose} onConfirm={() => onPick(id)}>
+      <p className="dim">{financing ? 'The loan you ask for depends on the plan.' : 'The report covers one strategy, the way you’d present it.'} This also selects it on the deal.</p>
+      <Select label="Strategy" value={id} onChange={setId} options={choices.map((s) => ({ value: s.id, label: `${s.label}${s.ready && s.maxOffer != null ? ` · max offer ${usd(s.maxOffer)}` : s.ready ? '' : ' · needs numbers'}` }))} />
     </Dialog>
   )
 }

@@ -6,14 +6,15 @@ import { usd } from '../../model/fmt.js'
 
 const shortDate = (d) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '')
 
-// Mount → wait for the logo and photos → print → onDone.
-export default function DealReport({ data, photos = [], onDone }) {
+// Print one sheet: mount it as the only thing on the printed page, wait for its images and fonts, open the print
+// dialog (Save as PDF), and clean up after. The page title becomes the suggested file name.
+export function PrintSheet({ fileName, onDone, children }) {
   const root = useRef(null)
   useEffect(() => {
     const title = document.title
     let done = false
     const finish = () => { if (done) return; done = true; document.title = title; document.body.classList.remove('printing'); onDone() }
-    document.title = data.fileName
+    document.title = fileName
     document.body.classList.add('printing')
     window.addEventListener('afterprint', finish, { once: true })
     const imgs = [...(root.current?.querySelectorAll('img') || [])]
@@ -23,15 +24,24 @@ export default function DealReport({ data, photos = [], onDone }) {
     const guard = setTimeout(finish, 120000)
     return () => { clearTimeout(guard); window.removeEventListener('afterprint', finish); document.title = title; document.body.classList.remove('printing') }
   }, [])
+  return createPortal(<article ref={root} className="print-report" aria-hidden="true">{children}</article>, document.body)
+}
 
+export function SheetHead({ kicker, date }) {
+  return (
+    <header className="rp-head">
+      <img src="/brand/logo-green.png" alt="Great Plains Properties" className="rp-logo" />
+      <div className="rp-meta"><span className="rp-kicker">{kicker}</span><span>{date}</span></div>
+    </header>
+  )
+}
+
+export default function DealReport({ data, photos = [], onDone }) {
   const d = data
   const rent = d.comps.kind === 'rent'
-  return createPortal(
-    <article ref={root} className="print-report" aria-hidden="true">
-      <header className="rp-head">
-        <img src="/brand/logo-green.png" alt="Great Plains Properties" className="rp-logo" />
-        <div className="rp-meta"><span className="rp-kicker">{d.strategy.label} summary</span><span>{d.date}</span></div>
-      </header>
+  return (
+    <PrintSheet fileName={d.fileName} onDone={onDone}>
+      <SheetHead kicker={`${d.strategy.label} summary`} date={d.date} />
 
       <section className="rp-title">
         <h1>{d.street}</h1>
@@ -99,7 +109,6 @@ export default function DealReport({ data, photos = [], onDone }) {
         <span>Great Plains Properties LLC  ·  Wichita, Kansas</span>
         <span>Projections for discussion. Not an appraisal, an offer or a guarantee of returns.</span>
       </footer>
-    </article>,
-    document.body,
+    </PrintSheet>
   )
 }

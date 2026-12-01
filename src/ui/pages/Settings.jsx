@@ -79,6 +79,14 @@ export default function Settings() {
         </div>
       </Panel>
 
+      <Panel title="Reports" tip="Printed on financing requests so a lender knows who to reply to.">
+        <div className="field-grid">
+          {[['name', 'Your name', 'Michael Caiazza'], ['company', 'Company', 'Great Plains Properties LLC'], ['phone', 'Phone', ''], ['email', 'Email', '']].map(([k, label, ph]) => (
+            <TextField key={k} label={label} value={s.contact[k]} placeholder={ph} onChange={(v) => set({ contact: { ...s.contact, [k]: v } })} />
+          ))}
+        </div>
+      </Panel>
+
       <div className="link-cards">
         <button type="button" className="link-card" onClick={() => swap('connections')}><span><b>Connections</b><span className="dim small">RentCast, AI, quick links</span></span><Icon name="forward" size={18} /></button>
         <button type="button" className="link-card" onClick={() => swap('learn')}><span><b>Learn</b><span className="dim small">How it works, the math, the tour</span></span><Icon name="forward" size={18} /></button>

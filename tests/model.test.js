@@ -480,3 +480,30 @@ test('the deal report covers only the selected strategy; no max offers, other st
   assert.deepEqual(rh.figures.map((f) => f.label), ['Purchase price', 'Rehab budget', 'Market rent'])
   assert.equal(rh.result.label, 'Monthly cash flow'); assert.equal(rh.comps.kind, 'rent'); assert.equal(rh.comps.list[0].price, 1500)
 })
+
+// ---- Financing request ----
+import { defaultRequests, financingData } from '../src/model/financing.js'
+test('the financing request asks for the right loan for the plan, with LTC, LTV and DSCR', () => {
+  const s = normalizeSettings({})
+  const d = normalizeDeal({ address: '1427 N Sample Ave, Wichita, KS 67203', asking: 58000, facts: { beds: 3, baths: 1, sqft: 2054, yearBuilt: 1904 }, inputs: { rehab: 35500, arv: 253000, rent: 1500 } })
+  const a = analyze(d, s)
+  // Flip: 90% of price + all the rehab, capped at 70% of ARV → 52,200 + 35,500 = 87,700 → 87,500 rounded
+  assert.deepEqual(defaultRequests(d, a, 'flip'), [{ type: 'flip', amount: 87500 }])
+  const f = financingData(d, a, { strategy: 'flip', contact: { name: 'M. C.', phone: '555' } })
+  const row = (l, k) => l.rows.find(([x]) => x === k)[1]
+  near(row(f.loans[0], 'Loan-to-cost'), (87500 / 93500) * 100, 0.01)
+  near(row(f.loans[0], 'Loan-to-ARV'), (87500 / 253000) * 100, 0.01)
+  assert.equal(row(f.loans[0], 'Toward rehab (draws)'), 35500)
+  assert.equal(f.borrower.company, 'Great Plains Properties LLC'); assert.equal(f.fileName, '1427-n-sample-ave-financing-request')
+  assert.equal(f.deal.find((x) => x.label === 'Total project cost').value, 58000 + 1160 + 35500)
+  // BRRRR: a bridge loan, then the DSCR refinance the engine sized (rounded to $500)
+  const b = defaultRequests(d, a, 'brrrr')
+  assert.deepEqual(b.map((x) => x.type), ['bridge', 'dscr-refi'])
+  assert.equal(b[1].amount, Math.round(a.strategies.find((x) => x.id === 'brrrr').at.n.refiLoan / 500) * 500)
+  const fb = financingData(d, a, { strategy: 'brrrr' })
+  const dscr = row(fb.loans[1], 'DSCR (rent ÷ PITIA)')
+  near(dscr, 1500 / (monthlyPI(b[1].amount, 7.25, 30) + a.p.taxesMonthly + a.p.insuranceMonthly), 0.0001)
+  // Hold: 75% of the price on a 30-year rental loan; wholesale isn't financed.
+  assert.deepEqual(defaultRequests(d, a, 'hold'), [{ type: 'dscr-purchase', amount: 43500 }])
+  assert.deepEqual(defaultRequests(d, a, 'wholesale'), [])
+})

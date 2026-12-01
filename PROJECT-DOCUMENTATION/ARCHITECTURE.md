@@ -39,7 +39,9 @@ serves `/api/capture/voice` (Whisper large v3 turbo, 16 kHz WAV made in the brow
 vision model; nothing stored). `src/ui/components/Capture.jsx` is the two buttons under the add bar and the review
 card. `src/model/report.js` picks what an outside reader sees, for the deal's selected strategy only (no max offers or
 other strategies; the CSV keeps everything); `src/ui/components/DealReport.jsx` lays it out for
-print (letter, one page, always on white) and the browser's Save as PDF.
+print (letter, one page, always on white) and the browser's Save as PDF. The financing request is the same kind of
+sheet: `src/model/financing.js` (loan types, default amounts, LTC / LTV / DSCR) and
+`src/ui/components/FinancingSheet.jsx`; both sheets print through `PrintSheet` in `DealReport.jsx`.
 
 ## The engine (`src/model/analyze.js`)
 
