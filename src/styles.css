@@ -670,3 +670,11 @@ kbd { font: 600 11.5px var(--font); color: var(--text-2); background: var(--soft
 .group-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; }
 .group-row .group-h { padding-bottom: 0; }
 .owned-stats { margin: 4px 0 14px; }
+
+/* Sync status (sidebar foot, Settings): coloured by state, as Signal's is. */
+.sync-status { overflow-wrap: anywhere; transition: color 0.2s; }
+.sync-status.tone-good { color: var(--good); }
+.sync-status.tone-busy { color: var(--text-2); }
+.sync-status.tone-warn { color: var(--warn); }
+.sync-status.tone-bad { color: var(--bad); }
+.sync-status .linkish { color: inherit; padding: 0; font: inherit; }

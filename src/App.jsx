@@ -2,7 +2,7 @@
 // foot), a thin header with the day and the main action, and on a phone a top bar, an icon tab bar and a round +.
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore, useSync } from './state/store.jsx'
-import { syncText } from './ui/syncText.js'
+import { syncText, syncTone, syncTitle } from './ui/syncText.js'
 import { useRoute, go, back, swap } from './ui/nav.js'
 import { Icon, KeyMark } from './ui/components/ui.jsx'
 import { isLead, isOpen } from './model/schema.js'
@@ -167,7 +167,7 @@ export default function App() {
         )}
         <div className="sidenav-foot">
           <button type="button" data-tour="settings" className={`nav-item ${inSettings ? 'on' : ''}`} onClick={toggleSettings}><Icon name="settings" size={19} /><span>Settings</span></button>
-          <span className="side-meta" title={sync.error || ''}>{syncText(sync)}</span>
+          <span className={`side-meta sync-status tone-${syncTone(sync)}`} title={syncTitle(sync)}>{sync.mode === 'signin' ? <button type="button" className="linkish" onClick={() => location.reload()}>{syncText(sync)}</button> : syncText(sync)}</span>
           <span className="side-meta">v{VERSION}</span>
         </div>
       </aside>

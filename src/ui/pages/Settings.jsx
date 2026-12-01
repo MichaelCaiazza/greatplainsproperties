@@ -8,7 +8,7 @@ import { exportJson, importJson } from '../../storage/local.js'
 import * as cloud from '../../storage/cloud.js'
 import { NumField, TextField, Panel, Segmented, ConfirmButton, PageHead, Switch, Icon } from '../components/ui.jsx'
 import { swap } from '../nav.js'
-import { syncText } from '../syncText.js'
+import { syncText, syncTone, syncTitle } from '../syncText.js'
 
 export default function Settings() {
   const { state, dispatch } = useStore()
@@ -26,7 +26,7 @@ export default function Settings() {
       <PageHead title="General" meta={`v${VERSION} · ${state.deals.length} deal${state.deals.length === 1 ? '' : 's'}`} />
 
       <Panel title="Account and data">
-        <div className="svc"><span>{syncText(sync)}</span>{sync.email && <button type="button" className="btn sm" onClick={cloud.signOut}>Sign out</button>}</div>
+        <div className="svc"><span className={`sync-status tone-${syncTone(sync)}`} title={syncTitle(sync)}>{syncText(sync)}</span>{sync.email && <button type="button" className="btn sm" onClick={cloud.signOut}>Sign out</button>}</div>
         <DataButtons state={state} dispatch={dispatch} sync={sync} />
       </Panel>
 
