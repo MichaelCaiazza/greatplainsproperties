@@ -19,7 +19,7 @@ run_worker_first = ["/api/*", "/auth/*"]
 [[d1_databases]]
 binding = "DB"                 # worker.js reads env.DB: keep this name
 database_name = "greatplainsproperties"
-database_id = "PASTE-YOUR-DATABASE-ID-HERE"   # D1 › greatplainsproperties › Settings › Database ID (SETUP.md › 1)
+database_id = "319f22b5-4bfb-4199-b99f-72e6b0793eed"
 
 # AI (✦ features): Cloudflare Workers AI. Free daily allowance, no key. Remove these two lines to switch AI off.
 [ai]
