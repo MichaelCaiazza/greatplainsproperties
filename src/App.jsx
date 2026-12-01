@@ -94,7 +94,6 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  if (sync.mode === 'signin') return <SignIn />
 
   const counts = { leads: state.deals.filter((d) => isLead(d)).length, deals: state.deals.filter((d) => isOpen(d) && !isLead(d)).length }
   const page = ['deal', 'leads', 'deals', 'settings', 'learn', 'connections'].includes(route.page) ? route.page : 'leads'
@@ -135,6 +134,8 @@ export default function App() {
   const toggleSettings = () => (inSettings ? back('leads') : go('settings'))
   const today = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
+  // After every hook above (an early return before them breaks React's hook order when sign-in state changes).
+  if (sync.mode === 'signin') return <SignIn />
   return (
     <div className="shell">
       <aside className="sidenav">
