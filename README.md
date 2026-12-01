@@ -1,7 +1,7 @@
 # Great Plains Properties
 
 The lead-and-analysis pipeline for Great Plains Properties. Leads come in, each one is underwritten four ways
-(BRRRR, buy & hold, flip, wholesale), and the good ones move through to keys. Version 0.2.5. The Worker and database are
+(BRRRR, buy & hold, flip, wholesale), and the good ones move through to keys. Current version: see `src/model/version.js`. The Worker and database are
 named `greatplainsproperties`; it deploys from GitHub on every push (SETUP.md).
 
 It replaces DealDesk with a fresh, lean build. The old DealDesk (`dealdesk-app`) keeps running untouched on its own

@@ -1,8 +1,10 @@
-// The version lives here and only here. tools/build.mjs copies it into package.json and the service worker.
-export const VERSION = '0.2.5'
+// The version lives here and only here. Every push to main bumps it: npm run bump -- "what changed" (tools/bump.mjs),
+// which also stamps package.json and the service worker (tools/stamp.mjs).
+export const VERSION = '0.2.6'
 
 // [version, 'YYYY-MM-DD', one sentence], newest first.
 export const CHANGELOG = [
+  ['0.2.6', '2026-12-01', 'Live on Cloudflare: Workers Builds from GitHub, D1 database, sign-in with Cloudflare Access (verified tokens) as in DealDesk, sync status coloured by state, and the RentCast key saves from Settings without extra setup.'],
   ['0.2.5', '2026-11-28', 'On a phone, Search opens as the same floating popup near the top of the screen over the blurred page, as Signal’s does; tap outside to close.'],
   ['0.2.4', '2026-11-28', 'Search opens as a popup over the blurred page, as Signal’s does, from the sidebar, the phone’s magnifier, Ctrl+F or ⌘F (Ctrl/⌘+K and / too). Fields and the add bar are borderless when focused.'],
   ['0.2.3', '2026-11-28', 'On a phone, the tab bar slides between pages as Signal’s does: the page moves off toward the side you’re leaving and the next comes in from the side of the tab you tapped.'],

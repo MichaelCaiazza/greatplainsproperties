@@ -279,3 +279,10 @@ test('owned properties export as a portfolio CSV with totals', async () => {
   assert.ok(lines[0].startsWith('Address,Strategy,Under contract,Owned since,Purchase price'))
   assert.ok(lines[3].startsWith('Total (2 properties),,,As of 2026-11-27,170000,50000,220000,320000'))
 })
+
+test('the version and the newest changelog entry agree, and the changelog runs newest first', async () => {
+  const { VERSION, CHANGELOG } = await import('../src/model/version.js')
+  assert.equal(CHANGELOG[0][0], VERSION)
+  const n = (v) => v.split('.').reduce((t, x) => t * 1000 + Number(x), 0)
+  for (let i = 1; i < CHANGELOG.length; i++) assert.ok(n(CHANGELOG[i - 1][0]) > n(CHANGELOG[i][0]), CHANGELOG[i][0])
+})

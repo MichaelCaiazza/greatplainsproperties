@@ -51,6 +51,9 @@ Taken from Signal and kept from day one, so this codebase doesn't need a cleanup
 
 ## Versions and tests
 - The version lives only in `src/model/version.js` (`VERSION`, `CHANGELOG` newest first, one sentence each).
+- **Every push to `main` bumps the version.** Run `npm run bump -- "One sentence on what changed."` (patch; add
+  `minor` or `major` before the sentence for bigger releases) and commit it with the change. A test fails if `VERSION`
+  and the newest changelog entry disagree.
   `tools/stamp.mjs` copies it into `package.json` and the service worker on every build.
 - `node --test`; model tests use fixed numbers, Worker tests run against real SQLite (`node:sqlite`) with `schema.sql`.
 - Every change ships with: a changelog line, a test for any model change, and these docs kept current.
