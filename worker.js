@@ -128,7 +128,6 @@ async function handleApi(request, env, url) {
     return json({ rentcast: { set: !!key, masked: mask(key), fromEnv }, usage: await usage(store), ai: !!env.AI })
   }
   if (path === '/api/keys' && method === 'PUT') {
-    if (!env.TOKEN_KEY) return json({ error: 'Set the TOKEN_KEY secret first (SETUP.md).' }, 500)
     const body = await request.json().catch(() => ({}))
     if (typeof body.rentcast === 'string') await saveRentcastKey(env, store, body.rentcast.trim())
     const { key, fromEnv } = await rentcastKey(env, store)

@@ -166,3 +166,12 @@ test('a RentCast key is kept as is without TOKEN_KEY, encrypted with it', async 
     assert.equal((await rentcastKey(env, store)).key, 'rc_live_123456')
   }
 })
+
+test('the RentCast key saves from Settings without TOKEN_KEY, and is never sent back whole', async () => {
+  const env = { ...ENV(), TOKEN_KEY: undefined }
+  const put = await call(env, '/api/keys', { method: 'PUT', body: { rentcast: 'rc_live_abcdef123456' } })
+  assert.equal(put.status, 200)
+  assert.equal(put.body.rentcast.set, true)
+  assert.ok(!JSON.stringify(put.body).includes('rc_live_abcdef123456'))
+  assert.equal((await call(env, '/api/keys')).body.rentcast.set, true)
+})
