@@ -22,6 +22,10 @@ Worker and database.
 - **✦ Smart features.** Anything marked ✦ works for you, and each switches on or off in Settings: paste a whole
   listing into Add a lead and it fills itself in; new leads look themselves up; a deal you pursue gets read; rehab
   estimates from the size and age of the house; an offer email drafted at your max offer; stale deals flagged.
+- **✦ Rehab scope from photos.** Add photos to a deal; the AI marks each one's room, the items in it and their
+  condition. Every line is priced from your own cost table (Settings › Rehab costs), never by the AI, plus contingency.
+  **What the comps say** flags a missing bath or bedroom the comps pay for, an ARV no comp supports, finishes a rental
+  won't earn back, and what a flip has to win on.
 - **Owned properties.** Rentals you own (BRRRR or buy & hold) sit in their own section on Pipeline with total value,
   equity, rent and cash flow, and Export CSV downloads a portfolio report, one row per property, actuals where recorded.
 - **Export a deal.** CSV on any deal downloads its whole analysis as a spreadsheet: every number and where it came

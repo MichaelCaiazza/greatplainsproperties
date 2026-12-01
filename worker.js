@@ -7,7 +7,9 @@
 //   POST   /api/lookup { address, force? } → RentCast property, rent and value (worker/lookup.js)
 //   GET    /api/keys  · PUT /api/keys { rentcast } → whether a RentCast key is set (masked) and this month's calls
 //   POST   /api/ai { system?, messages, max_tokens? } → { text, model }   · GET /api/ai/test
+//   /api/photos…                      → property photos in R2, read by the vision model (worker/photos.js)
 import { accessUser } from './worker/access.js'
+import { handlePhotos } from './worker/photos.js'
 import { kv, lookup, rentcastKey, saveRentcastKey, usage, mask } from './worker/lookup.js'
 
 export const COLLECTIONS = ['deals']
@@ -80,6 +82,7 @@ async function handleApi(request, env, url) {
   if (!who.email || who.error) return json({ error: who.error, email: who.email || null }, who.status || 401)
   const email = who.email, method = request.method, path = url.pathname, now = Date.now()
   if (path === '/api/ai' || path === '/api/ai/test') return handleAi(request, env, url)
+  if (path === '/api/photos' || path.startsWith('/api/photos/')) return handlePhotos(request, env, url, email)
   if (!env.DB) return json({ error: 'No D1 binding named DB.' }, 500)
   const store = kv(env, email)
 

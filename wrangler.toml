@@ -25,6 +25,11 @@ database_id = "319f22b5-4bfb-4199-b99f-72e6b0793eed"
 [ai]
 binding = "AI"
 
+# Property photos (✦ Rehab scope): Cloudflare R2. Free up to 10 GB. Each photo is stored under the signed-in email.
+[[r2_buckets]]
+binding = "PHOTOS"                         # worker/photos.js reads env.PHOTOS
+bucket_name = "greatplainsproperties-photos"
+
 [vars]
 # Sign-in is Cloudflare Access (worker/access.js), as in DealDesk. Access is on for all traffic on this Worker
 # (Workers & Pages › greatplainsproperties › Access), with the policy "Great Plains Properties - Michael".

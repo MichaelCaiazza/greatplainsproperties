@@ -34,6 +34,14 @@ function reducer(s, a) {
       if (a.value == null) delete bag[a.key]; else bag[a.key] = a.value
       return { ...d, [a.bag || 'inputs']: bag }
     })
+    // photos and scope picks change one at a time against the latest deal, so several uploads at once can't overwrite each other
+    case 'deal/photo': return updDeal(s, a.id, (d) => ({ ...d, photos: a.remove ? (d.photos || []).filter((p) => p.id !== a.photo.id)
+      : (d.photos || []).some((p) => p.id === a.photo.id) ? d.photos.map((p) => (p.id === a.photo.id ? { ...p, ...a.photo } : p)) : [...(d.photos || []), a.photo] }))
+    case 'deal/pick': return updDeal(s, a.id, (d) => {
+      const scope = { ...(d.scope || {}) }
+      if (a.value == null) delete scope[a.key]; else scope[a.key] = a.value
+      return { ...d, scope }
+    })
     case 'deal/clearInputs': return updDeal(s, a.id, (d) => ({ ...d, inputs: Object.fromEntries(Object.entries(d.inputs).filter(([k]) => !a.keys.includes(k))) }))
     case 'deal/stage': return updDeal(s, a.id, (d) => ({ ...moveStage(d, a.stage), ...(a.stage === 'killed' && a.reason != null ? { killedReason: a.reason } : {}) }))
     case 'deal/remove': return { ...s, deals: s.deals.filter((d) => d.id !== a.id) }

@@ -31,6 +31,11 @@ Check: `SELECT name FROM sqlite_master WHERE name IN ('records','idx_records_sin
 **Settings** › copy the **Database ID** › in GitHub open `wrangler.toml` › ✏️ edit › paste it in place of
 `PASTE-YOUR-DATABASE-ID-HERE` › **Commit changes** to `main`.
 
+## 1b. Photo storage (R2)
+R2 Object Storage › **Create bucket** › name `greatplainsproperties-photos` › Create. (Free up to 10 GB.)
+`wrangler.toml` already binds it as `PHOTOS`. The first photo read also accepts Meta's licence for the vision model
+(`@cf/meta/llama-3.2-11b-vision-instruct`) automatically.
+
 ## 2. Worker
 Workers & Pages › **Create** › **Import a repository** (the Workers side, not Pages) › pick **GreatPlainsProperties**.
 - **Project name:** `greatplainsproperties` (must match `name` in `wrangler.toml`)

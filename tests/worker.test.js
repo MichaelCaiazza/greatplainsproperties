@@ -175,3 +175,47 @@ test('the RentCast key saves from Settings without TOKEN_KEY, and is never sent 
   assert.ok(!JSON.stringify(put.body).includes('rc_live_abcdef123456'))
   assert.equal((await call(env, '/api/keys')).body.rentcast.set, true)
 })
+
+// A stand-in for R2 and for the vision model.
+function fakeR2() {
+  const m = new Map()
+  return {
+    m,
+    put: async (k, body, o) => { m.set(k, { bytes: new Uint8Array(body), type: o?.httpMetadata?.contentType }) },
+    get: async (k) => { const v = m.get(k); return v ? { body: v.bytes, arrayBuffer: async () => v.bytes.buffer, httpMetadata: { contentType: v.type } } : null },
+    delete: async (k) => { m.delete(k) },
+  }
+}
+async function raw(env, path, { method = 'GET', body, type, email = 'mike@example.com' } = {}) {
+  const headers = { 'Cf-Access-Authenticated-User-Email': email, ...(type ? { 'content-type': type } : {}) }
+  return worker.fetch(new Request(`https://deals.test${path}`, { method, headers, body }), env)
+}
+
+test('photos: upload, view only your own, read by the vision model, delete', async () => {
+  let agreed = false, asked = null
+  const AI = { run: async (model, input) => {
+    if (input.prompt === 'agree') { agreed = true; return { response: 'ok' } }
+    if (!agreed) throw new Error('Please agree to the Meta license first')
+    asked = input
+    return { response: '{"room":"kitchen","items":[{"item":"cabinets","condition":"replace","note":"swollen doors"}],"concerns":["water stain"]}' }
+  } }
+  const env = { ...ENV(), ALLOWED_EMAILS: '*', PHOTOS: fakeR2(), AI }
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3])
+  const up = await raw(env, '/api/photos?deal=deal-1', { method: 'POST', body: jpeg, type: 'image/jpeg' })
+  assert.equal(up.status, 200)
+  const { id } = await up.json()
+  assert.ok([...env.PHOTOS.m.keys()][0].startsWith('mike@example.com/deal-1/'))
+  const got = await raw(env, `/api/photos/deal-1/${id}`)
+  assert.equal(got.status, 200); assert.equal(got.headers.get('content-type'), 'image/jpeg')
+  assert.equal((await raw(env, `/api/photos/deal-1/${id}`, { email: 'other@x.com' })).status, 404)
+  assert.equal((await raw(env, '/api/photos?deal=deal-1', { method: 'POST', body: 'x', type: 'text/plain' })).status, 415)
+  const read = await raw(env, '/api/photos/read', { method: 'POST', body: JSON.stringify({ deal: 'deal-1', id }), type: 'application/json' })
+  const r = await read.json()
+  assert.equal(read.status, 200, JSON.stringify(r))
+  assert.equal(r.tags.items[0].item, 'cabinets')
+  assert.ok(agreed, 'accepted the model licence on first use')
+  assert.match(asked.image, /^data:image\/jpeg;base64,/)
+  assert.equal((await raw(env, `/api/photos/deal-1/${id}`, { method: 'DELETE' })).status, 200)
+  assert.equal(env.PHOTOS.m.size, 0)
+  assert.equal((await raw({ ...ENV(), ALLOWED_EMAILS: '*' }, '/api/photos?deal=deal-1', { method: 'POST', body: jpeg, type: 'image/jpeg' })).status, 503)
+})

@@ -6,7 +6,7 @@ Browser (React 19, Vite)                         Cloudflare Worker (worker.js)
                      │  reducer, stamps updatedAt          /api/all, /api/batch       records table (D1)
                      ├─ src/storage/local.js  (device)     /api/lookup  worker/lookup.js  RentCast, cached 30 days
                      └─ src/storage/cloud.js  (sync) ───►  /api/keys                  server_kv table (sealed key)
-  src/model  pure logic (analyze, schema, smart, sync, ai)        /api/ai      Workers AI (model chosen in worker.js only)
+  src/model  pure logic (analyze, schema, smart, rehab, sync, ai)        /api/ai      Workers AI (model chosen in worker.js only)
 ```
 
 ## Rules the code keeps

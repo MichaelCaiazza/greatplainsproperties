@@ -286,3 +286,68 @@ test('the version and the newest changelog entry agree, and the changelog runs n
   const n = (v) => v.split('.').reduce((t, x) => t * 1000 + Number(x), 0)
   for (let i = 1; i < CHANGELOG.length; i++) assert.ok(n(CHANGELOG[i - 1][0]) > n(CHANGELOG[i][0]), CHANGELOG[i][0])
 })
+
+// ---- Rehab scope and comp advice ----
+import { buildScope, compAdvice, parsePhotoTags, fromPhotos, costTable } from '../src/model/rehab.js'
+const tagged = (id, room, items, concerns = []) => ({ id, tags: { room, items: items.map(([item, condition, note = '']) => ({ item, condition, note })), concerns } })
+
+test('photo tags become a priced line-item scope: worst condition wins, your picks win over photos', () => {
+  const photos = [
+    tagged('p1', 'kitchen', [['cabinets', 'refresh', 'worn doors'], ['counters', 'replace', 'laminate burned'], ['flooring', 'refresh']]),
+    tagged('p2', 'kitchen', [['cabinets', 'replace', 'water damage under sink']], ['Water stain under sink']),
+    tagged('p3', 'bathroom', [['bath', 'replace', 'cracked tub']]),
+    tagged('p4', 'bathroom', [['bath', 'replace']]),
+    tagged('p5', 'exterior', [['roof', 'good']]),
+  ]
+  const house = { sqft: 1200, baths: 1 }
+  const s = buildScope({ photos, house, contingencyPct: 10 })
+  const line = (k) => s.lines.find((l) => l.key === k)
+  assert.equal(line('cabinets').condition, 'replace')
+  assert.deepEqual(line('cabinets').photos, ['p2'])
+  assert.equal(line('cabinets').amount, 9000)
+  assert.equal(line('flooring').amount, Math.round(1.5 * 1200))
+  assert.equal(line('bath').qty, 1, 'capped at the house’s bathroom count')
+  assert.equal(line('roof').amount, 0)
+  assert.deepEqual(s.concerns, ['Water stain under sink'])
+  assert.equal(s.contingency, Math.round(s.subtotal * 0.1))
+  assert.equal(s.total % 500, 0)
+  assert.ok(s.total >= s.subtotal + s.contingency)
+  // Your picks: a condition and an amount override the photos; an item with no photo can be added.
+  const mine = buildScope({ photos, house, picks: { cabinets: { condition: 'refresh' }, counters: { amount: 2200 }, hvac: { condition: 'replace' } }, contingencyPct: 0 })
+  assert.equal(mine.lines.find((l) => l.key === 'cabinets').amount, 2500)
+  assert.equal(mine.lines.find((l) => l.key === 'counters').amount, 2200)
+  assert.equal(mine.lines.find((l) => l.key === 'hvac').from, 'you')
+  // Your cost table changes the prices.
+  assert.equal(buildScope({ photos, house, costs: { cabinets: { replace: 12000 } } }).lines.find((l) => l.key === 'cabinets').amount, 12000)
+  // No size: per-sq-ft lines can't be priced, and it says so.
+  assert.equal(buildScope({ photos, house: {} }).missingSize, true)
+  assert.equal(fromPhotos(photos).bathPhotos, 2)
+  assert.equal(costTable({ addBath: 20000 }).adds.addBath, 20000)
+})
+
+test('the model’s photo reply is read strictly: unknown rooms, items and conditions are dropped', () => {
+  const t = parsePhotoTags('Sure! {"room":"kitchen","items":[{"item":"cabinets","condition":"replace","note":"old"},{"item":"spaceship","condition":"replace"},{"item":"paint","condition":"awful"}],"concerns":["mold near window"]}')
+  assert.equal(t.room, 'kitchen')
+  assert.deepEqual(t.items.map((x) => x.item), ['cabinets'])
+  assert.deepEqual(t.concerns, ['mold near window'])
+  assert.equal(parsePhotoTags('no json here'), null)
+  assert.equal(parsePhotoTags('{"room":"attic"}').room, 'other')
+})
+
+test('comp advice: a missing bath the comps pay for, rental-grade over cosmetic replacement, an ARV above every comp', () => {
+  const comps = [
+    { price: 150000, beds: 3, baths: 2, sqft: 1200 }, { price: 156000, beds: 3, baths: 2, sqft: 1200 },
+    { price: 120000, beds: 3, baths: 1, sqft: 1200 }, { price: 118000, beds: 3, baths: 1, sqft: 1200 },
+    { price: 152000, beds: 3, baths: 2, sqft: 1250 },
+  ]
+  const house = { sqft: 1200, beds: 3, baths: 1 }
+  const scope = buildScope({ photos: [tagged('a', 'kitchen', [['cabinets', 'replace'], ['paint', 'good']])], house })
+  const adv = compAdvice({ comps, house, scope, arv: 140000, strategy: 'hold' })
+  const bath = adv.find((a) => a.title.startsWith('Add a bathroom'))
+  assert.equal(bath.kind, 'do')
+  assert.ok(bath.lift > 15000)
+  assert.ok(adv.some((a) => a.kind === 'skip' && a.title.startsWith('Kitchen cabinets: refresh')))
+  assert.ok(adv.some((a) => a.kind === 'skip' && a.title.startsWith('Interior paint: leave it')))
+  assert.equal(compAdvice({ comps, house, scope, arv: 200000, strategy: 'flip' })[0].kind, 'warn')
+  assert.equal(compAdvice({ comps: comps.slice(0, 2), house, scope, arv: 140000 })[0].kind, 'info')
+})

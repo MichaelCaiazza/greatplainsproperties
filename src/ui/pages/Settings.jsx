@@ -9,6 +9,7 @@ import * as cloud from '../../storage/cloud.js'
 import { NumField, TextField, Panel, Segmented, ConfirmButton, PageHead, Switch, Icon } from '../components/ui.jsx'
 import { swap } from '../nav.js'
 import { syncText, syncTone, syncTitle } from '../syncText.js'
+import { COST_ITEMS, ADDITIONS } from '../../model/rehab.js'
 
 export default function Settings() {
   const { state, dispatch } = useStore()
@@ -67,6 +68,8 @@ export default function Settings() {
         ))}
       </Panel>
 
+      <RehabCosts costs={s.rehabCosts} onChange={(rehabCosts) => set({ rehabCosts })} />
+
       <Panel title="Buy box" tip="Leads outside it are marked, not hidden.">
         <div className="field-grid">
           <NumField label="Max. price" unit="$" value={s.buyBox.maxPrice} onChange={(v) => dispatch({ type: 'settings/buyBox', key: 'maxPrice', value: v })} />
@@ -120,5 +123,48 @@ function DataButtons({ state, dispatch, sync }) {
       </div>
       {msg && <p className="note quiet">{msg}</p>}
     </>
+  )
+}
+
+// The rehab cost table: what each item costs to refresh or replace in your market. The rehab scope prices every
+// photo and line item from this; the AI never sets a price.
+const UNIT_TEXT = { sqft: 'per sq ft of house', each: 'each', flat: 'whole house' }
+function RehabCosts({ costs, onChange }) {
+  const setItem = (key, field, v) => {
+    const cur = { ...(costs[key] || {}) }
+    if (v == null) delete cur[field]; else cur[field] = v
+    const next = { ...costs }
+    if (Object.keys(cur).length) next[key] = cur; else delete next[key]
+    onChange(next)
+  }
+  const setAdd = (key, v) => { const next = { ...costs }; if (v == null) delete next[key]; else next[key] = v; onChange(next) }
+  const changed = Object.keys(costs).length
+  return (
+    <Panel title={<><span className="ai-star">✦</span> Rehab costs</>} tip="What each item costs you to refresh or replace. The photo rehab scope prices every line from this table. Start from these Wichita-area figures and change them to your contractors’ prices."
+      action={changed > 0 ? <ConfirmButton confirm="Reset" title="Reset the rehab cost table to the defaults?" className="sm" onConfirm={() => onChange({})}>Reset</ConfirmButton> : null}>
+      <details className="fold">
+        <summary>Cost table{changed > 0 && <span className="count">changed</span>}</summary>
+        <table className="cost-table">
+          <thead><tr><th>Item</th><th className="num">Refresh</th><th className="num">Replace</th></tr></thead>
+          <tbody>
+            {COST_ITEMS.map((x) => (
+              <tr key={x.key}>
+                <td><span className="scope-item">{x.label}</span><span className="dim small">{UNIT_TEXT[x.unit]}</span></td>
+                {['refresh', 'replace'].map((f) => (
+                  <td key={f} className="num"><NumField ariaLabel={`${x.label} ${f}`} unit="$" value={costs[x.key]?.[f] ?? null} placeholder={String(x[f])} changed={costs[x.key]?.[f] != null} onChange={(v) => setItem(x.key, f, v)} /></td>
+                ))}
+              </tr>
+            ))}
+            {ADDITIONS.map((x) => (
+              <tr key={x.key}>
+                <td><span className="scope-item">{x.label}</span><span className="dim small">for the comp advice</span></td>
+                <td />
+                <td className="num"><NumField ariaLabel={x.label} unit="$" value={costs[x.key] ?? null} placeholder={String(x.cost)} changed={costs[x.key] != null} onChange={(v) => setAdd(x.key, v)} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </Panel>
   )
 }

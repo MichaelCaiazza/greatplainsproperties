@@ -10,6 +10,9 @@ const lk = (value, rent, property = {}) => ({
     { address: '1418 N Sample Ave, Wichita, KS', price: Math.round(value * 1.04), beds: 3, baths: 1.5, sqft: 1210, distance: 0.31, date: '2026-09-18' },
     { address: '1502 N Example St, Wichita, KS', price: Math.round(value * 0.97), beds: 3, baths: 1, sqft: 1100, distance: 0.44, date: '2026-08-02' },
     { address: '1311 N Placeholder Ct, Wichita, KS', price: Math.round(value * 1.01), beds: 2, baths: 1, sqft: 980, distance: 0.58, date: '2026-10-21' },
+    { address: '1520 N Sample Ave, Wichita, KS', price: Math.round(value * 1.12), beds: 3, baths: 2, sqft: 1180, distance: 0.36, date: '2026-10-02' },
+    { address: '1233 N Example St, Wichita, KS', price: Math.round(value * 1.1), beds: 3, baths: 2, sqft: 1150, distance: 0.62, date: '2026-07-14' },
+    { address: '1607 N Placeholder Ct, Wichita, KS', price: Math.round(value * 0.93), beds: 3, baths: 1, sqft: 1120, distance: 0.7, date: '2026-09-30' },
   ] },
   rent: { estimate: rent, low: Math.round(rent * 0.9), high: Math.round(rent * 1.1), comps: [
     { address: '1440 N Sample Ave, Wichita, KS', price: rent + 50, beds: 3, baths: 1, sqft: 1180, distance: 0.22 },
@@ -18,9 +21,16 @@ const lk = (value, rent, property = {}) => ({
 })
 const hist = (...steps) => steps.map(([stage, ago]) => ({ stage, at: day(ago) }))
 
+const demoPhotos = [
+  { id: 'demo-kitchen', name: 'kitchen.jpg', at: day(1), tags: { room: 'kitchen', items: [{ item: 'cabinets', condition: 'refresh', note: 'Solid oak, dated finish' }, { item: 'counters', condition: 'replace', note: 'Laminate, burn marks' }, { item: 'flooring', condition: 'replace', note: 'Peeling vinyl' }, { item: 'appliances', condition: 'replace', note: '1990s range' }], concerns: ['Water stain on ceiling by sink'] } },
+  { id: 'demo-bath', name: 'bath.jpg', at: day(1), tags: { room: 'bathroom', items: [{ item: 'bath', condition: 'replace', note: 'Cracked tub, rotted vanity' }], concerns: ['Soft floor near toilet'] } },
+  { id: 'demo-living', name: 'living.jpg', at: day(1), tags: { room: 'living', items: [{ item: 'paint', condition: 'refresh', note: 'Scuffed walls' }, { item: 'flooring', condition: 'refresh', note: 'Hardwood under carpet' }, { item: 'lighting', condition: 'good', note: '' }], concerns: [] } },
+  { id: 'demo-exterior', name: 'front.jpg', at: day(1), tags: { room: 'exterior', items: [{ item: 'siding', condition: 'refresh', note: 'Peeling paint' }, { item: 'roof', condition: 'refresh', note: 'Some lifted shingles' }, { item: 'windows', condition: 'good', note: 'Vinyl, newer' }], concerns: [] } },
+]
+
 export function demoDeals() {
   return [
-    { address: '1427 N Sample Ave, Wichita, KS 67203', source: 'Driving for dollars', asking: 79000, inputs: { rehab: 28000 }, lookup: lk(162000, 1425), stage: 'lead', stageHistory: hist(['lead', 1]), createdAt: day(1) },
+    { address: '1427 N Sample Ave, Wichita, KS 67203', source: 'Driving for dollars', asking: 79000, inputs: { rehab: 28000 }, photos: demoPhotos, lookup: lk(162000, 1425), stage: 'lead', stageHistory: hist(['lead', 1]), createdAt: day(1) },
     { address: '908 S Example Blvd, Wichita, KS 67211', source: 'Wholesaler', asking: 118000, inputs: { rehab: 15000 }, lookup: lk(149000, 1250, { yearBuilt: 1948 }), stage: 'lead', stageHistory: hist(['lead', 2]), createdAt: day(2) },
     { address: '3315 E Placeholder St, Wichita, KS 67218', source: 'Direct mail', asking: 64000, inputs: { rehab: 41000 }, lookup: lk(171000, 1350, { yearBuilt: 1924, beds: 4 }), stage: 'lead', stageHistory: hist(['lead', 4]), createdAt: day(4) },
     { address: '215 W Sample Rd, Derby, KS 67037', source: 'MLS / agent', asking: 152000, inputs: {}, lookup: null, stage: 'lead', stageHistory: hist(['lead', 0]), createdAt: day(0) },

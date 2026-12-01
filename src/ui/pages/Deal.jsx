@@ -13,6 +13,7 @@ import { go, back } from '../nav.js'
 import { changeDeal } from '../undo.js'
 import { Icon, NumField, TextField, Select, Panel, Chip, ConfirmButton, Tip } from '../components/ui.jsx'
 import { useAnalysis, VerdictChip, LookupButton } from '../components/deal.jsx'
+import RehabScope from '../components/RehabScope.jsx'
 
 export default function Deal({ id }) {
   const { state, dispatch } = useStore()
@@ -69,6 +70,7 @@ export default function Deal({ id }) {
       <div className="deal-cols">
         <div className="deal-col">
           <Numbers deal={deal} a={a} dispatch={dispatch} />
+          {deal.stage !== 'killed' && <RehabScope deal={deal} a={a} />}
           {a.stress.length > 0 && (
             <Panel title={`Stress test · ${strategyLabel(a.focus)}`} tip="One thing going wrong at a time, then all at once.">
               <table className="table">

@@ -1,6 +1,7 @@
 // The shape of everything Great Plains Properties stores, and the one place records are cleaned up on the way in (load, import,
 // every sync merge). A field a normalizer doesn't copy is dropped, so a new field must be added here.
 import { parseNum } from './fmt.js'
+import { ROOMS, ITEM_KEYS, ADDITIONS } from './rehab.js'
 
 export const SCHEMA_VERSION = 1
 export const COLLECTIONS = ['deals']
@@ -99,6 +100,7 @@ export const ASSUMPTIONS = [
   { key: 'rehabLight', label: 'Light rehab', unit: '$/sqft', def: 15, group: 'Rehab estimates', tip: 'Paint, floors, fixtures. Used by the rehab estimator.' },
   { key: 'rehabMedium', label: 'Medium rehab', unit: '$/sqft', def: 32, group: 'Rehab estimates', tip: 'Kitchen, baths, some systems.' },
   { key: 'rehabHeavy', label: 'Heavy rehab', unit: '$/sqft', def: 55, group: 'Rehab estimates', tip: 'Down to the studs, roof, mechanicals.' },
+  { key: 'rehabContingency', label: 'Contingency', unit: '%', def: 10, group: 'Rehab estimates', tip: 'Added to every photo or line-item rehab scope for what you can’t see yet.' },
   { key: 'oldHousePct', label: 'Pre-1960 adjustment', unit: '% more', def: 15, group: 'Rehab estimates', tip: 'Added to any estimate for an older house: wiring, plumbing, sewer.' },
   { key: 'cashFlowTarget', label: 'Min. cash flow', unit: '$/mo', def: 200, group: 'Investment criteria' },
   { key: 'maxCashLeft', label: 'Max. cash left in (BRRRR)', unit: '$', def: 10000, group: 'Investment criteria' },
@@ -145,6 +147,37 @@ function facts(f) {
 // The house as best known: the lookup's record, then the listing.
 export const houseOf = (d) => ({ ...(d.facts || {}), ...Object.fromEntries(Object.entries(d.lookup?.property || {}).filter(([, v]) => v != null)) })
 
+// Photos on a deal: only what's needed to show and price them. The image itself lives in R2 (worker.js).
+function photos(list) {
+  if (!Array.isArray(list)) return []
+  return list.filter((p) => p && typeof p.id === 'string' && /^[a-z0-9-]{4,40}$/.test(p.id)).slice(0, 60).map((p) => ({
+    id: p.id, name: str(p.name, 120), at: iso(p.at) || new Date().toISOString(),
+    tags: tagsOf(p.tags), readAt: iso(p.readAt),
+  }))
+}
+function tagsOf(t) {
+  if (!obj(t)) return null
+  const room = ROOMS.includes(t.room) ? t.room : 'other'
+  const items = (Array.isArray(t.items) ? t.items : []).filter((x) => x && ITEM_KEYS.includes(x.item) && ['good', 'refresh', 'replace'].includes(x.condition))
+    .slice(0, 12).map((x) => ({ item: x.item, condition: x.condition, note: str(x.note, 120) }))
+  const concerns = (Array.isArray(t.concerns) ? t.concerns : []).map((c) => str(c, 120)).filter(Boolean).slice(0, 6)
+  return { room, items, concerns }
+}
+// Your scope choices: per item a condition, an amount, or (bathrooms) a count, on top of what the photos said.
+function picks(p) {
+  if (!obj(p)) return {}
+  const out = {}
+  for (const k of ITEM_KEYS) {
+    const v = obj(p[k]); if (!v) continue
+    const o = {}
+    if (['good', 'refresh', 'replace'].includes(v.condition)) o.condition = v.condition
+    const a = numOrNull(v.amount); if (a != null && a >= 0) o.amount = a
+    const q = numOrNull(v.qty); if (q != null && q >= 0 && q <= 20) o.qty = q
+    if (Object.keys(o).length) out[k] = o
+  }
+  return out
+}
+
 export function normalizeDeal(d = {}) {
   const now = new Date().toISOString()
   const strategy = STRATEGY_IDS.includes(d.strategy) ? d.strategy : null
@@ -162,6 +195,8 @@ export function normalizeDeal(d = {}) {
     actuals: numbers(d.actuals, ACTUALS.map((a) => a.key)),
     lookup: obj(d.lookup),
     facts: facts(d.facts),
+    photos: photos(d.photos),
+    scope: picks(d.scope),
     notes: str(d.notes, 20000),
     flagged: !!d.flagged,
     killedReason: str(d.killedReason, 300),
@@ -186,6 +221,20 @@ export const SMART = [
 ]
 export const SMART_KEYS = SMART.map((f) => f[0])
 export const LINKS = [['zillow', 'Zillow'], ['redfin', 'Redfin'], ['maps', 'Google Maps'], ['streetview', 'Street View']]
+// Your changes to the rehab cost table: { item: { refresh?, replace? }, addBath?, addBed? }.
+function costOverrides(c) {
+  if (!obj(c)) return {}
+  const out = {}
+  for (const k of ITEM_KEYS) {
+    const v = obj(c[k]); if (!v) continue
+    const o = {}
+    for (const f of ['refresh', 'replace']) { const n = numOrNull(v[f]); if (n != null && n >= 0) o[f] = n }
+    if (Object.keys(o).length) out[k] = o
+  }
+  for (const a of ADDITIONS) { const n = numOrNull(c[a.key]); if (n != null && n >= 0) out[a.key] = n }
+  return out
+}
+
 export function normalizeSettings(s = {}) {
   const o = obj(s) || {}
   const bb = obj(o.buyBox) || {}
@@ -197,6 +246,7 @@ export function normalizeSettings(s = {}) {
     smart: Object.fromEntries([...SMART.map(([k, , , def]) => [k, typeof sm[k] === 'boolean' ? sm[k] : def]), ['staleDays', Math.min(90, Math.max(3, numOrNull(sm.staleDays) ?? 14))]]),
     links: Object.fromEntries(LINKS.map(([k]) => [k, lk[k] !== false])),
     assumptions: numbers(o.assumptions, ASSUMPTION_KEYS),
+    rehabCosts: costOverrides(o.rehabCosts),
     buyBox: {
       maxPrice: numOrNull(bb.maxPrice),
       maxRehab: numOrNull(bb.maxRehab),

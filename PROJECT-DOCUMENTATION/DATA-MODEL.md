@@ -17,6 +17,8 @@ Source of truth: `src/model/schema.js`. Two things are stored: deals, and one se
 | `actuals` | `{ purchase, rehab, rent, arv, salePrice, assignFee }` | what really happened; beats every estimate |
 | `lookup` | object · null | `/api/lookup` result: `property`, `value`, `rent` (each with `estimate, low, high, comps`) |
 | `facts` | `{ beds, baths, sqft, yearBuilt, condition }` · null | what a pasted listing said; `condition` is `light` · `medium` · `heavy`. The lookup's `property` wins where both have a number (`houseOf`) |
+| `photos` | `[{ id, name, at, tags, readAt }]` | property photos; the images are in R2 at `<email>/<deal id>/<photo id>`. `tags` is what the vision model saw: `{ room, items: [{ item, condition, note }], concerns }`, items and conditions from the fixed vocabulary in `src/model/rehab.js` |
+| `scope` | `{ item: { condition?, amount?, qty? } }` | your rehab scope changes on top of the photos (yours win) |
 | `notes`, `killedReason` | string | |
 | `flagged` | boolean | |
 | `ai` | `{ text, at, model, sections: { take, risks[], verify[], next } }` · null | last ✦ Read this deal |
@@ -36,7 +38,8 @@ Moving into a stage only one road has (e.g. `listed`) sets the strategy.
 
 `theme` (`system` · `light` · `dark`), `accent` (one of `ACCENTS`: `prairie, copper, sage, slate, ink`), `tourDone` (ISO · absent until
 the tour is finished or skipped), `smart` (`autoLookup, listingReader, autoRead, staleNudge` booleans and `staleDays` 3–90),
-`links` (`zillow, redfin, maps, streetview` booleans: which quick links show on a deal), `assumptions` (only the ones you changed; see `ASSUMPTIONS` for keys,
+`links` (`zillow, redfin, maps, streetview` booleans: which quick links show on a deal), `rehabCosts` (your changes to
+the rehab cost table: `{ item: { refresh?, replace? }, addBath?, addBed? }`), `assumptions` (only the ones you changed; see `ASSUMPTIONS` for keys,
 units and built-in defaults), `buyBox` (`maxPrice, maxRehab, minBeds, markets`).
 
 ## Server tables (`schema.sql`)

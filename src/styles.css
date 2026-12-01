@@ -678,3 +678,59 @@ kbd { font: 600 11.5px var(--font); color: var(--text-2); background: var(--soft
 .sync-status.tone-warn { color: var(--warn); }
 .sync-status.tone-bad { color: var(--bad); }
 .sync-status .linkish { color: inherit; padding: 0; font: inherit; }
+
+/* ---------- ✦ rehab scope ---------- */
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.photo { margin: 0; border-radius: var(--r2); background: var(--soft-2); overflow: hidden; display: flex; flex-direction: column; animation: pop-in 0.2s ease; }
+.photo img, .photo-ph { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--soft); }
+.photo-ph { display: grid; place-items: center; color: var(--text-3); }
+.photo.is-reading img { opacity: 0.6; }
+.photo figcaption { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.photo figcaption b { font-weight: 600; font-size: 13px; }
+.photo-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.ptag { font-size: 11px; line-height: 1; padding: 4px 6px; border-radius: 5px; background: var(--soft); color: var(--text-2); }
+.ptag.c-replace { background: var(--bad-soft); color: var(--bad); }
+.ptag.c-refresh { background: var(--warn-soft); color: var(--warn); }
+.ptag.c-good { background: var(--good-soft); color: var(--good); }
+.photo-acts { display: flex; gap: 12px; }
+.photo-acts .linkish, .photo-acts .btn { font-size: 12px; padding: 0; height: auto; background: none; }
+.scope-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 6px; }
+.scope-table th { text-align: left; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); font-weight: 600; padding: 0 8px 6px 0; }
+.scope-table td { padding: 6px 8px 6px 0; vertical-align: middle; box-shadow: inset 0 -1px 0 var(--rule); }
+.scope-table .num { text-align: right; width: 130px; }
+.scope-table td.num .num-box { width: 120px; margin-left: auto; }
+.scope-table td .select-wrap { min-width: 112px; }
+.scope-table tr.is-good td:first-child { color: var(--text-3); }
+.scope-item { display: block; font-weight: 500; }
+.scope-note { display: block; margin-top: 2px; }
+.scope-qty { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12.5px; color: var(--text-2); }
+.scope-qty .num-box { width: 64px; }
+.scope-table tfoot td { box-shadow: none; color: var(--text-2); padding-top: 8px; }
+.scope-table tfoot .scope-total td { color: var(--text); font-weight: 600; font-size: 15px; }
+.scope-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.scope-add { min-width: 180px; }
+.scope-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+.scope-lists h4, .advice h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.scope-lists ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text-2); display: flex; flex-direction: column; gap: 3px; }
+.advice { margin-top: 18px; }
+.advice-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.adv { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 10px 12px; border-radius: var(--r2); background: var(--soft); }
+.adv .chip { min-width: 46px; justify-content: center; }
+.adv-t { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.adv-t b { font-weight: 500; }
+.adv-n { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; color: var(--text-2); }
+.good-text { color: var(--good); }
+@media (max-width: 640px) {
+  .scope-lists { grid-template-columns: 1fr; }
+  .scope-table .num { width: 104px; }
+  .scope-table td.num .num-box { width: 100px; }
+  .scope-table td .select-wrap { min-width: 96px; }
+  .adv { grid-template-columns: auto 1fr; }
+  .adv-n { grid-column: 2; align-items: flex-start; }
+}
+
+.cost-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+.cost-table th { text-align: left; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); font-weight: 600; padding: 0 8px 6px 0; }
+.cost-table td { padding: 5px 8px 5px 0; box-shadow: inset 0 -1px 0 var(--rule); vertical-align: middle; }
+.cost-table .num { text-align: right; width: 120px; }
+.cost-table .num .num-box { width: 112px; margin-left: auto; }

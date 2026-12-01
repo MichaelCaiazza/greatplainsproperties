@@ -73,6 +73,8 @@ export default function Learn() {
         <table className="ltable"><tbody>
           {SMART.map(([k, l, about]) => <tr key={k}><td><b><Starred text={l} /></b></td><td>{about}</td></tr>)}
           <tr><td><b><Starred text="✦ Rehab estimator" /></b></td><td>On a deal’s Numbers: light, medium or heavy, at your $/sq ft, plus {a.oldHousePct}% for a house built before 1960.</td></tr>
+          <tr><td><b><Starred text="✦ Rehab scope" /></b></td><td>Add photos to a deal and the AI marks the room, each item it sees (cabinets, counters, flooring, bath, roof…) and its condition: good, refresh or replace. Each line is priced from your cost table in Settings, sized from the house, plus {a.rehabContingency}% contingency. Change any line, then use the total as the rehab budget. Roof, foundation, wiring, plumbing and the sewer line stay on a verify list.</td></tr>
+          <tr><td><b><Starred text="✦ What the comps say" /></b></td><td>Against the sold comps: a missing bathroom or bedroom the comps pay for (with the cost and the ARV it adds), an ARV no comp supports, finishes a rental won’t earn back, and the kitchen and baths a flip has to win on.</td></tr>
           <tr><td><b><Starred text="✦ Deal review" /></b></td><td>An AI second opinion: risks, due diligence and the next step. The figures stay the analysis engine’s.</td></tr>
           <tr><td><b><Starred text="✦ Offer letter" /></b></td><td>An offer email at your max offer, ready to copy. With AI on, it’s refined using your notes.</td></tr>
         </tbody></table>
