@@ -10,6 +10,9 @@ import { Icon, Stat, PageHead } from '../components/ui.jsx'
 import { verdictTone } from '../components/deal.jsx'
 import Swipe from '../components/Swipe.jsx'
 import { changeDeal } from '../undo.js'
+import { Bars } from '../components/charts.jsx'
+import Insights from '../components/Insights.jsx'
+import { pipelineInsights } from '../../model/insights.js'
 import { isStale } from '../../model/smart.js'
 import { portfolioCsv, ownedRows } from '../../model/csv.js'
 
@@ -39,6 +42,7 @@ export default function Pipeline() {
   const committed = open.filter((r) => ['contract', 'rehab', 'rented', 'refinanced', 'listed'].includes(r.d.stage))
   const { staleNudge, staleDays } = state.settings.smart
   const stale = staleNudge ? open.filter((r) => isStale(r.d, staleDays)).length : 0
+  const ins = useMemo(() => pipelineInsights(state.deals), [state.deals])
   const capital = committed.reduce((sum, { a }) => sum + (strat(a)?.at?.n?.cashIn || 0), 0)
 
   const drop = (col) => {
@@ -54,11 +58,36 @@ export default function Pipeline() {
     <div className="page wide">
       <PageHead title="Pipeline" />
       <div className="stats">
-        <Stat label="Active deals" value={open.length} />
-        <Stat label="Committed" value={committed.length} />
-        <Stat label="Capital deployed" value={usd(capital, { k: true })} />
-        {staleNudge ? <Stat label={<><span className="ai-star">✦</span> Stale deals</>} value={stale} tone={stale ? 'warn' : ''} /> : <Stat label="Owned" value={owned.length} tone="good" />}
+        <Stat label="Active deals" value={open.length} sub={`${committed.length} under contract or later`} />
+        <Stat label="Offer win rate" value={ins.winRate != null ? `${Math.round(ins.winRate * 100)}%` : '—'} sub={ins.won + ins.lost ? `${ins.won} accepted of ${ins.won + ins.lost} decided` : 'No offers decided yet'} />
+        <Stat label="Lead to contract" value={ins.daysToContract != null ? `${Math.round(ins.daysToContract)} days` : '—'} sub="Average time" />
+        <Stat label="Capital deployed" value={usd(capital, { k: true })} sub={`${owned.length} owned`} />
       </div>
+      {staleNudge && stale > 0 && <p className="stale-line"><span className="ai-star">✦</span> {stale} {stale === 1 ? 'deal hasn’t' : 'deals haven’t'} moved in {staleDays}+ days.</p>}
+      {ins.funnel[0].count > 0 && (
+        <Insights id="pipeline">
+          <div className="dash-card">
+            <h3>Funnel</h3>
+            <Bars name="Deals reaching each stage" max={ins.funnel[0].count} rows={ins.funnel.map((f) => ({ key: f.id, label: f.label, value: f.count, text: f.count, note: f.rate != null ? `${Math.round(f.rate * 100)}%` : '' }))} />
+            <p className="dim small">Each percentage is the share of the stage above that made it this far.</p>
+          </div>
+          <div className="dash-card">
+            <h3>Average days in each stage</h3>
+            {ins.stageTime.length ? <Bars name="Average days in stage" rows={ins.stageTime.map((t) => ({ key: t.id, label: t.label, value: t.days, text: `${t.days < 10 ? t.days.toFixed(1) : Math.round(t.days)} d`, now: ins.bottleneck?.id === t.id, tip: `${t.n} ${t.n === 1 ? 'deal' : 'deals'}` }))} /> : <p className="dim">No stage moves yet.</p>}
+            {ins.bottleneck && <p className="dim small">Slowest step: <b>{ins.bottleneck.label}</b>, {Math.round(ins.bottleneck.days)} days on average.</p>}
+          </div>
+          <div className="dash-card">
+            <h3>Coming up</h3>
+            {!ins.closings.length && !ins.offersOut.length && <p className="dim">No closings or open offers.</p>}
+            {ins.closings.length > 0 && <><h4>Closings</h4><ul className="dash-list">{ins.closings.slice(0, 4).map((c) => (
+              <li key={c.d.id}><button type="button" className="dash-link" onClick={() => go(`deal/${c.d.id}`)}><span>{street(c.d.address)}</span><span className={c.days < 0 ? 'bad-text' : c.days <= 7 ? 'warn-text' : ''}>{c.days < 0 ? `${-c.days} d past` : c.days === 0 ? 'Today' : `in ${c.days} d`}</span></button><span className="dim small">{new Date(c.closeOn + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}{c.price != null ? ` · ${usd(c.price)}` : ''}</span></li>
+            ))}</ul></>}
+            {ins.offersOut.length > 0 && <><h4>Offers awaiting a reply</h4><ul className="dash-list">{ins.offersOut.slice(0, 4).map((o) => (
+              <li key={o.d.id}><button type="button" className="dash-link" onClick={() => go(`deal/${o.d.id}`)}><span>{street(o.d.address)}</span><span>{usd(o.price)}</span></button><span className="dim small">Sent {o.days === 0 ? 'today' : `${o.days} d ago`}</span></li>
+            ))}</ul></>}
+          </div>
+        </Insights>
+      )}
 
       <div className="board">
         {COLUMNS.map((col) => {

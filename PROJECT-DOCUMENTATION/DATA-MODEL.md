@@ -34,6 +34,12 @@ BRRRR `rehab, rented, refinanced, owned` · buy & hold `rehab, rented, owned` ·
 wholesale `assigned`. `killed` is open from anywhere. `owned`, `sold`, `assigned` are done.
 Moving into a stage only one road has (e.g. `listed`) sets the strategy.
 
+Deals move by steps (`src/model/flow.js`): `stepsFor(deal, analysis)` gives the one next step (a verb and the fields
+it asks for), `applyStep` returns the patch: the stage plus what became known. Fields the steps fill:
+`offer { price, at, status: open|accepted|rejected }`, `contract { price, closeOn, closedOn }` (dates `YYYY-MM-DD`),
+`listPrice`, `inputs.purchase` (the contract price) and `actuals` (purchase, rehab, rent, appraisal, sale, fee).
+The dashboards read these through `src/model/insights.js`.
+
 ## Settings (`settings`, id `main`)
 
 `theme` (`system` · `light` · `dark`), `accent` (one of `ACCENTS`: `prairie, copper, sage, slate, ink`), `tourDone` (ISO · absent until

@@ -65,6 +65,8 @@ export default function Learn() {
           <tr><td><b>Flip</b></td><td>{stagesFor('flip').slice(4).map((x) => STAGE_DEFS[x].label).join(' → ')}</td></tr>
           <tr><td><b>Wholesale</b></td><td>{stagesFor('wholesale').slice(4).map((x) => STAGE_DEFS[x].label).join(' → ')}</td></tr>
         </tbody></table>
+        <p>The deal page shows its stages as a track, with one button for the next step: <b>Make offer</b>, <b>Offer accepted</b>, <b>Close on purchase</b>, <b>Mark rented</b>, <b>List for sale</b>, <b>Sold</b> and so on. Each step asks for the number that just became real (the offer price, the contract price and closing date, the rent, the sale price) and fills it in for you. The strategy is chosen when the offer is accepted. Click a stage on the track to jump to it, and every move can be undone.</p>
+        <p><b>Insights</b> on Leads and Pipeline chart what's coming in, where it comes from, how deals convert stage to stage, how long each stage takes, and the closings and offers coming up. Fold them away with the Insights heading.</p>
         <p>As each number becomes real (the purchase price, the rehab, the rent, the appraisal or the sale) put it under <b>Actuals</b>. Actuals replace estimates everywhere, and show how far off the projection was.</p>
       </Sec>
 

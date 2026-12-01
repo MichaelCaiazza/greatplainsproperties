@@ -12,6 +12,9 @@ import { go } from '../nav.js'
 import { Icon, NumField, Select, PageHead, Stat } from '../components/ui.jsx'
 import { LookupButton, verdictTone } from '../components/deal.jsx'
 import Swipe from '../components/Swipe.jsx'
+import { Columns, Bars, Split } from '../components/charts.jsx'
+import Insights from '../components/Insights.jsx'
+import { leadInsights } from '../../model/insights.js'
 import { changeDeal, notify } from '../undo.js'
 
 const GROUPS = [
@@ -19,6 +22,7 @@ const GROUPS = [
   { id: 'numbers', label: 'Pending data', has: (v) => v === 'incomplete' },
   { id: 'no', label: 'Below criteria', has: (v) => v === 'no' },
 ]
+const streetOf = (d) => String(d.address || 'Lead').split(',')[0]
 const ORDER = { works: 0, negotiate: 1, incomplete: 2, no: 3 }
 
 export default function Leads() {
@@ -30,18 +34,47 @@ export default function Leads() {
     .sort((x, y) => ORDER[x.a.verdict] - ORDER[y.a.verdict] || y.d.createdAt.localeCompare(x.d.createdAt)), [state.deals, state.settings])
   const live = rows.filter((r) => r.d.stage === 'lead'), killed = rows.filter((r) => r.d.stage === 'killed')
   const worth = live.filter((r) => GROUPS[0].has(r.a.verdict)).length
+  const ins = useMemo(() => leadInsights(rows), [rows])
+  const week = ins.intake[ins.intake.length - 1].count
+  const top = ins.best[0]
 
   return (
     <div className="page">
       <PageHead title="Leads" />
       <div className="stats">
-        <Stat label="Active leads" value={live.length} />
-        <Stat label="Qualified" value={worth} tone={worth ? 'good' : ''} />
-        <Stat label="Pending data" value={live.filter((r) => r.a.verdict === 'incomplete').length} />
-        <Stat label="Added this week" value={live.filter((r) => daysSince(r.d.createdAt) <= 7).length} />
+        <Stat label="Active leads" value={live.length} sub={`${live.filter((r) => r.a.verdict === 'incomplete').length} pending data`} />
+        <Stat label="Qualified" value={worth} tone={worth ? 'good' : ''} sub={ins.qualifiedRate != null ? `${Math.round(ins.qualifiedRate * 100)}% of scored leads` : 'None scored yet'} />
+        <Stat label="Added this week" value={week} sub={ins.trend != null ? `${ins.trend >= 0 ? '+' : '−'}${Math.abs(Math.round(ins.trend * 100))}% vs prior 4 weeks` : 'Not enough history to compare'} />
+        <Stat label="Best opening" value={top ? usd(top.room, { k: true }) : '—'} tone={top ? 'good' : ''} sub={top ? `under max offer · ${streetOf(top.d)}` : 'No lead under max offer'} />
       </div>
-
       <AddLead />
+      {rows.length > 0 && (
+        <Insights id="leads">
+          <div className="dash-card">
+            <h3>New leads per week</h3>
+            <Columns name="New leads per week" data={ins.intake.map((w) => ({ key: w.start, label: w.label, value: w.count, tip: `${w.count} added, ${w.qualified} qualified` }))} />
+          </div>
+          <div className="dash-card">
+            <h3>Where active leads stand</h3>
+            {live.length ? <Split name="Active leads by verdict" parts={[
+              { key: 'works', label: 'Meets criteria', value: ins.mix[0].count, tone: 'good' },
+              { key: 'neg', label: 'Above max offer', value: ins.mix[1].count, tone: 'warn' },
+              { key: 'no', label: 'Below criteria', value: ins.mix[2].count, tone: 'bad' },
+              { key: 'inc', label: 'Pending data', value: ins.mix[3].count, tone: 'quiet' },
+            ]} /> : <p className="dim">No active leads.</p>}
+            {ins.best.length > 0 && <>
+              <h4>Most room under max offer</h4>
+              <ul className="dash-list">{ins.best.map((b) => (
+                <li key={b.d.id}><button type="button" className="dash-link" onClick={() => go(`deal/${b.d.id}`)}><span>{streetOf(b.d)}</span><span className="good-text">{usd(b.room)}</span></button><span className="dim small">{usd(b.a.p.purchase)} asking · max {usd(b.maxOffer)} as {strategyLabel(b.strategy)}</span></li>
+              ))}</ul>
+            </>}
+          </div>
+          <div className="dash-card">
+            <h3>Sources</h3>
+            <Bars name="Leads by source" rows={ins.sources.slice(0, 6).map((s) => ({ key: s.source, label: s.source, value: s.count, text: s.count, note: s.qualified ? `${Math.round((s.qualified / s.count) * 100)}% qualified` : 'none qualified' }))} />
+          </div>
+        </Insights>
+      )}
 
       {!live.length && !killed.length && <div className="empty"><p>No leads yet.</p></div>}
 

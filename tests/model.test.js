@@ -351,3 +351,85 @@ test('comp advice: a missing bath the comps pay for, rental-grade over cosmetic 
   assert.equal(compAdvice({ comps, house, scope, arv: 200000, strategy: 'flip' })[0].kind, 'warn')
   assert.equal(compAdvice({ comps: comps.slice(0, 2), house, scope, arv: 140000 })[0].kind, 'info')
 })
+
+// ---- Stage flow ----
+import { stepsFor, applyStep, jumpTo, road, dealStatusLine } from '../src/model/flow.js'
+test('the stage flow: one verb per stage, each step records what became known', () => {
+  const now = Date.parse('2026-12-01T15:00:00Z')
+  const s = normalizeSettings({})
+  let d = normalizeDeal({ address: '9 Elm St', asking: 90000, inputs: { arv: 170000, rent: 1450, rehab: 30000 } })
+  const step = (id, values) => {
+    const a = analyze(d, s)
+    const st = stepsFor(d, a, now)
+    const pick = [st.primary, ...st.secondary].find((x) => x?.id === id)
+    assert.ok(pick, `${id} offered at ${d.stage}`)
+    d = { ...d, ...applyStep(d, pick, values, now) }
+    return pick
+  }
+  assert.deepEqual(road(d).slice(-1), ['…'])
+  assert.equal(step('analyze').verb, 'Advance to Analyzing'); assert.equal(d.stage, 'analyzing')
+  const off = step('offer', {})
+  assert.equal(off.fields[0].def % 500, 0, 'offer defaults to the max offer, rounded')
+  assert.equal(d.offer.price, off.fields[0].def); assert.equal(d.stage, 'offer')
+  step('revise', { offerPrice: 80000 }); assert.equal(d.offer.price, 80000); assert.equal(d.stage, 'offer')
+  assert.match(dealStatusLine(d, now), /Offer \$80,000, 11% under asking/)
+  step('accept', { contractPrice: 78000, closeOn: '2026-12-20', strategy: 'brrrr' })
+  assert.equal(d.stage, 'contract'); assert.equal(d.strategy, 'brrrr'); assert.equal(d.inputs.purchase, 78000); assert.equal(d.offer.status, 'accepted')
+  assert.match(dealStatusLine(d, now), /Closing Dec 20 · in 19 days/)
+  assert.ok(!road(d).includes('…'))
+  step('close', {}); assert.equal(d.stage, 'rehab'); assert.equal(d.actuals.purchase, 78000); assert.equal(d.contract.closedOn, '2026-12-01')
+  step('rent', { rentActual: 1500, rehabCost: 33000 }); assert.equal(d.actuals.rent, 1500); assert.equal(d.actuals.rehab, 33000)
+  step('refi', { appraisal: 175000 }); assert.equal(d.actuals.arv, 175000)
+  step('own'); assert.equal(d.stage, 'owned')
+  assert.equal(stepsFor(d, analyze(d, s), now).primary, null)
+  assert.deepEqual(d.stageHistory.map((h) => h.stage), ['lead', 'analyzing', 'offer', 'offer', 'contract', 'rehab', 'rented', 'refinanced', 'owned'].filter((x, i, arr) => !(x === 'offer' && arr[i - 1] === 'offer')))
+  // Rejected goes back to Analyzing and keeps the offer; back a stage; jumping; flips and wholesale take their own road.
+  let r = normalizeDeal({ address: '1 A', stage: 'offer', offer: { price: 70000, at: '2026-11-30' } })
+  r = { ...r, ...applyStep(r, stepsFor(r, analyze(r, s), now).secondary.find((x) => x.id === 'rejected'), {}, now) }
+  assert.equal(r.stage, 'analyzing'); assert.equal(r.offer.status, 'rejected')
+  assert.equal(stepsFor(r, analyze(r, s), now).back.to, 'lead')
+  assert.equal(jumpTo(r, 'contract', now).stage, 'contract')
+  const f = normalizeDeal({ address: '2 B', stage: 'rehab', strategy: 'flip' })
+  assert.equal(stepsFor(f, analyze(f, s), now).primary.verb, 'List for sale')
+  const w = normalizeDeal({ address: '3 C', stage: 'contract', strategy: 'wholesale' })
+  assert.equal(stepsFor(w, analyze(w, s), now).primary.verb, 'Assign contract')
+  const k = normalizeDeal({ address: '4 D', stage: 'killed', killedReason: 'no' })
+  const back = { ...k, ...applyStep(k, stepsFor(k, analyze(k, s), now).primary, {}, now) }
+  assert.equal(back.stage, 'lead'); assert.equal(back.killedReason, '')
+})
+
+// ---- Dashboards ----
+import { leadInsights, pipelineInsights } from '../src/model/insights.js'
+test('dashboard numbers: intake by week, sources, best room, funnel, win rate, stage time, closings', () => {
+  const now = Date.parse('2026-12-02T15:00:00')
+  const s = normalizeSettings({})
+  const ago = (days) => new Date(now - days * 864e5).toISOString()
+  const mk = (o) => normalizeDeal({ inputs: { arv: 170000, rent: 1450, rehab: 30000 }, ...o })
+  const leads = [
+    mk({ address: 'A', asking: 60000, source: 'Driving for dollars', createdAt: ago(1) }),
+    mk({ address: 'B', asking: 200000, source: 'MLS', createdAt: ago(2) }),
+    mk({ address: 'C', source: 'MLS', createdAt: ago(20) }),
+  ].map((d) => ({ d, a: analyze(d, s) }))
+  const li = leadInsights(leads, now)
+  assert.equal(li.intake.length, 8)
+  assert.equal(li.intake[7].count, 2, 'this week (Mon–) has two')
+  assert.equal(li.sources[0].source, 'MLS'); assert.equal(li.sources[0].count, 2)
+  assert.equal(li.best.length, 1); assert.equal(li.best[0].d.address, 'A'); assert.ok(li.best[0].room > 0)
+  assert.equal(li.qualifiedRate, 0.5)
+
+  const h = (...st) => st.map(([stage, days]) => ({ stage, at: ago(days) }))
+  const deals = [
+    normalizeDeal({ address: 'W', createdAt: ago(40), stage: 'contract', stageHistory: h(['lead', 40], ['analyzing', 30], ['offer', 20], ['contract', 10]), contract: { price: 80000, closeOn: '2026-12-09' } }),
+    normalizeDeal({ address: 'L', createdAt: ago(30), stage: 'analyzing', stageHistory: h(['lead', 30], ['analyzing', 25], ['offer', 15], ['analyzing', 5]), offer: { price: 70000, at: '2026-11-17', status: 'rejected' } }),
+    normalizeDeal({ address: 'O', createdAt: ago(9), stage: 'offer', stageHistory: h(['lead', 9], ['analyzing', 8], ['offer', 3]), offer: { price: 65000, at: '2026-11-29' } }),
+    normalizeDeal({ address: 'X', createdAt: ago(5), stageHistory: h(['lead', 5]) }),
+  ]
+  const pi = pipelineInsights(deals, now)
+  assert.deepEqual(pi.funnel.map((f) => f.count), [4, 3, 3, 1, 0])
+  assert.equal(pi.funnel[3].rate, 1 / 3)
+  assert.equal(pi.won, 1); assert.equal(pi.lost, 1); assert.equal(pi.winRate, 0.5)
+  assert.equal(Math.round(pi.daysToContract), 30)
+  assert.equal(pi.closings[0].days, 7)
+  assert.equal(pi.offersOut[0].d.address, 'O'); assert.equal(pi.offersOut[0].days, 3)
+  assert.equal(pi.bottleneck.id, 'contract', 'still under contract after 10 days')
+})

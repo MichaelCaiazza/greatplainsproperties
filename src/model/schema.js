@@ -163,6 +163,16 @@ function tagsOf(t) {
   const concerns = (Array.isArray(t.concerns) ? t.concerns : []).map((c) => str(c, 120)).filter(Boolean).slice(0, 6)
   return { room, items, concerns }
 }
+// The offer you made and the contract you signed (src/model/flow.js records them as the deal moves).
+const day = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
+function offerOf(o) {
+  if (!obj(o) || numOrNull(o.price) == null) return null
+  return { price: numOrNull(o.price), at: day(o.at), status: ['open', 'accepted', 'rejected'].includes(o.status) ? o.status : 'open' }
+}
+function contractOf(c) {
+  if (!obj(c)) return null
+  return { price: numOrNull(c.price), closeOn: day(c.closeOn), closedOn: day(c.closedOn) }
+}
 // Your scope choices: per item a condition, an amount, or (bathrooms) a count, on top of what the photos said.
 function picks(p) {
   if (!obj(p)) return {}
@@ -196,6 +206,9 @@ export function normalizeDeal(d = {}) {
     lookup: obj(d.lookup),
     facts: facts(d.facts),
     photos: photos(d.photos),
+    offer: offerOf(d.offer),
+    contract: contractOf(d.contract),
+    listPrice: numOrNull(d.listPrice),
     scope: picks(d.scope),
     notes: str(d.notes, 20000),
     flagged: !!d.flagged,

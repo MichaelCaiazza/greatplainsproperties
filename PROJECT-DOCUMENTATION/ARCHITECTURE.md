@@ -24,6 +24,13 @@ Browser (React 19, Vite)                         Cloudflare Worker (worker.js)
 - **Secrets never reach the browser.** The RentCast key is kept server-side in `server_kv` (sealed with AES-GCM when TOKEN_KEY is set), which
   `/api/all` never reads.
 
+## Stage flow and dashboards
+
+`src/model/flow.js` is the stage flow on a deal (track, next step, what each step records), shown by
+`src/ui/components/StageFlow.jsx`. `src/model/insights.js` computes the Leads and Pipeline dashboards (weekly intake,
+verdict mix, sources, best openings; funnel, offer win rate, days in stage, closings, open offers), drawn by the
+plain-HTML charts in `src/ui/components/charts.jsx` inside the foldable `Insights` band. Both are pure and tested.
+
 ## The engine (`src/model/analyze.js`)
 
 1. `resolve(deal, settings)`: every figure the strategies need, and where each came from, in this order:

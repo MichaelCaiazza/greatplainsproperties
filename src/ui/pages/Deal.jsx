@@ -1,6 +1,7 @@
 // One deal, start to finish: the read (verdict and max offer for all four strategies), the numbers behind it, the
 // lookup, ✦ Read this deal, and — once it's yours — what actually happened against what you projected.
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import StageFlow from '../components/StageFlow.jsx'
 import { useStore, useSync } from '../../state/store.jsx'
 import { SOURCES, STAGE_DEFS, stagesFor, stageLabel, DEAL_INPUTS, ASSUMPTIONS, actualsFor, strategyLabel, LINKS, DEFAULTS, houseOf } from '../../model/schema.js'
 import { dealCsv, csvName } from '../../model/csv.js'
@@ -43,12 +44,12 @@ export default function Deal({ id }) {
       <header className="deal-head">
         <textarea className="title-input" rows={1} value={deal.address} placeholder="Address" onChange={(e) => upd({ address: e.target.value.replace(/\n/g, ' ') })} aria-label="Address" />
         <div className="deal-head-row">
-          <StagePicker deal={deal} dispatch={dispatch} />
           <Select className="inline" value={deal.source} onChange={(v) => upd({ source: v })} options={[{ value: '', label: 'Source', menuLabel: 'None' }, ...SOURCES.map((s) => ({ value: s, label: s }))]} />
         </div>
         <QuickLinks deal={deal} links={state.settings.links} stale={state.settings.smart.staleNudge && isStale(deal, state.settings.smart.staleDays)} />
-        {deal.stage === 'killed' && <TextField value={deal.killedReason} onChange={(v) => upd({ killedReason: v })} placeholder="Reason declined" />}
       </header>
+
+      <StageFlow deal={deal} a={a} dispatch={dispatch} />
 
       <section className={`verdict-band ${a.verdict}`}>
         <div className="vb-main">
@@ -94,11 +95,6 @@ export default function Deal({ id }) {
   )
 }
 
-function StagePicker({ deal, dispatch }) {
-  const road = stagesFor(deal.strategy)
-  const ids = [...road, ...(road.includes(deal.stage) || deal.stage === 'killed' ? [] : [deal.stage]), 'killed']
-  return <Select className="inline stage" value={deal.stage} onChange={(v) => dispatch({ type: 'deal/stage', id: deal.id, stage: v })} options={ids.map((s) => ({ value: s, label: stageLabel(s) }))} />
-}
 
 function StrategyCard({ s, best, chosen, price, onChoose }) {
   const [open, setOpen] = useState(false)
