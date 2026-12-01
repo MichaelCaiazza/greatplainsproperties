@@ -57,7 +57,13 @@ function brrrr(p) {
   const closing = (p.purchase * p.closingBuyPct) / 100
   const holding = carryMonthly(p) * p.rehabMonths
   const cashIn = down + closing + p.rehab + holding
-  const refiLoan = (p.arv * p.refiLtv) / 100
+  // The refinance borrows what pays off the short-term loan and hands back your cash, never more than the lender's
+  // loan-to-value allows. Borrowing past that only buys a bigger payment, so the spare borrowing power is shown
+  // instead of taken.
+  const maxLoan = (p.arv * p.refiLtv) / 100
+  const needed = (shortLoan + cashIn) / (1 - p.refiClosingPct / 100)
+  const refiLoan = Math.min(maxLoan, needed)
+  const spare = maxLoan - refiLoan
   const refiCosts = (refiLoan * p.refiClosingPct) / 100
   const cashOut = refiLoan - shortLoan - refiCosts
   const cashLeft = cashIn - cashOut
@@ -66,22 +72,23 @@ function brrrr(p) {
   const cashFlow = noi - payment
   const pitia = payment + p.taxesMonthly + p.insuranceMonthly
   const dscr = pitia > 0 ? p.rent / pitia : null
-  const coc = cashLeft > 0 ? (cashFlow * 12 * 100) / cashLeft : null
+  const coc = cashLeft > 0.5 ? (cashFlow * 12 * 100) / cashLeft : null // null: no cash left in
   const checks = [
     { label: 'Cash flow', ok: cashFlow >= p.cashFlowTarget, text: `${usd(cashFlow)}/mo cash flow · target ${usd(p.cashFlowTarget)}` },
     { label: 'Cash left in', ok: cashLeft <= p.maxCashLeft, text: cashLeft <= 0 ? `All cash back, plus ${usd(-cashLeft)}` : `${usd(cashLeft)} left in · max ${usd(p.maxCashLeft)}` },
   ]
   return {
     pass: checks.every((c) => c.ok), checks,
-    headline: `${usd(cashFlow)}/mo cash flow, ${cashLeft <= 0 ? 'all your cash back out' : `${usd(cashLeft)} left in the deal`}.`,
+    headline: `${usd(cashFlow)}/mo cash flow, ${cashLeft <= 0.5 ? 'all your cash back out' : `${usd(cashLeft)} left in the deal`}.`,
     key: { label: 'Cash flow', value: cashFlow, unit: '/mo' },
     metrics: [
-      ['Cash in before refinance', usd(cashIn)], ['Refinance loan', usd(refiLoan)], ['Cash back at refinance', usd(cashOut)],
-      ['Cash left in', usd(cashLeft)], ['Payment', `${usd(payment)}/mo`], ['Net operating income', `${usd(noi)}/mo`],
-      ['Cash flow', `${usd(cashFlow)}/mo`], ['Cash-on-cash', coc === null ? 'Infinite' : pct(coc)], ['DSCR', dscr === null ? '—' : dscr.toFixed(2)],
+      ['Cash in before refinance', usd(cashIn)], ['Refinance loan', `${usd(refiLoan)} · ${Math.round((refiLoan / p.arv) * 100)}% of ARV`], ['Cash back at refinance', usd(cashOut)],
+      ['Cash left in', usd(Math.max(0, cashLeft))], ['Payment', `${usd(payment)}/mo`], ['Net operating income', `${usd(noi)}/mo`],
+      ['Cash flow', `${usd(cashFlow)}/mo`], ['Cash-on-cash', coc !== null ? pct(coc) : cashFlow > 0 ? 'Infinite (no cash left in)' : '—'], ['DSCR', dscr === null ? '—' : dscr.toFixed(2)],
       ['Equity after refinance', usd(p.arv - refiLoan)],
+      ...(spare >= 1000 ? [['More you could borrow', `${usd(spare)} (raises the payment)`]] : []),
     ],
-    n: { cashIn, refiLoan, cashOut, cashLeft, payment, noi, cashFlow, coc, dscr, holding },
+    n: { cashIn, refiLoan, maxLoan, spare, cashOut, cashLeft: Math.max(0, cashLeft), payment, noi, cashFlow, coc, dscr, holding },
   }
 }
 

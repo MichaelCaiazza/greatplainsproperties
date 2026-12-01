@@ -27,25 +27,31 @@ test('monthlyPI matches the standard amortization formula', () => {
   assert.equal(monthlyPI(0, 7, 30), 0)
 })
 
-test('BRRRR matches the original DealDesk engine on a cash purchase', () => {
-  // Original runCalc, inlined for the comparison (cash purchase, holding = taxes + insurance + utilities)
+test('BRRRR: the refinance returns your cash and stops there, capped by the lender\'s LTV', () => {
+  // Cash purchase, holding = taxes + insurance + utilities.
   const p = { ...DEFAULTS, purchase: 90000, rehab: 30000, arv: 170000, rent: 1500, taxesMonthly: 150, insuranceMonthly: 85 }
-  const r = RUN.brrrr(p)
   const holding = (150 + 85 + p.utilitiesMonthly) * p.rehabMonths
   const cashIn = 90000 + 1800 + 30000 + holding
-  const refi = 170000 * 0.75
-  const cashOut = refi - 0 - refi * 0.02
-  near(r.n.cashLeft, cashIn - cashOut)
   const noi = 1500 - 150 - 85 - 1500 * 0.27
-  near(r.n.cashFlow, noi - monthlyPI(refi, 7.25, 30))
+  // The cash-back loan fits under 75% of ARV: borrow exactly that, nothing left in, payment on the smaller loan.
+  const r = RUN.brrrr(p)
+  const need = cashIn / 0.98
+  near(r.n.refiLoan, need); near(r.n.cashLeft, 0); near(r.n.spare, 170000 * 0.75 - need)
+  near(r.n.cashFlow, noi - monthlyPI(need, 7.25, 30))
+  // A low appraisal caps the loan at 75% of ARV: cash stays in, and the payment is on the capped loan.
+  const low = RUN.brrrr({ ...p, arv: 140000 })
+  const cap = 140000 * 0.75
+  near(low.n.refiLoan, cap); near(low.n.cashLeft, cashIn - (cap - cap * 0.02)); near(low.n.spare, 0)
+  // More rehab means more to borrow back, so a lower cash flow; never a better one.
+  assert.ok(RUN.brrrr({ ...p, rehab: 36000 }).n.cashFlow < r.n.cashFlow)
 })
-
 test('a short-term loan adds interest to holding and is paid off at the refinance', () => {
   const base = { ...DEFAULTS, purchase: 100000, rehab: 20000, arv: 180000, rent: 1600, taxesMonthly: 150, insuranceMonthly: 90 }
   const cash = RUN.brrrr(base)
   const loan = RUN.brrrr({ ...base, downPct: 10 })
   near(loan.n.holding - cash.n.holding, 90000 * 0.11 / 12 * base.rehabMonths)
-  near(loan.n.cashOut, cash.n.cashOut - 90000)
+  near(loan.n.refiLoan - cash.n.refiLoan, (90000 + (loan.n.cashIn - cash.n.cashIn)) / 0.98) // the refinance also pays off the short-term loan
+  near(loan.n.cashLeft, 0)
 })
 
 test('max offer is the highest price that still passes, for every strategy', () => {
