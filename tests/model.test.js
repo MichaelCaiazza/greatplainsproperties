@@ -433,3 +433,36 @@ test('dashboard numbers: intake by week, sources, best room, funnel, win rate, s
   assert.equal(pi.offersOut[0].d.address, 'O'); assert.equal(pi.offersOut[0].days, 3)
   assert.equal(pi.bottleneck.id, 'contract', 'still under contract after 10 days')
 })
+
+// ---- Fast capture ----
+import { spokenLead, parseScanReply, wordsToNumbers } from '../src/model/capture.js'
+test('a spoken lead fills the add bar; a scanned list parses safely', () => {
+  assert.deepEqual(spokenLead('1427 North Sample Avenue Wichita, asking seventy nine thousand. Needs a roof, saw it driving for dollars.'),
+    { address: '1427 N Sample Ave, Wichita, KS', asking: 79000, source: 'Driving for dollars', notes: 'Needs a roof, saw it driving for dollars' })
+  const b = spokenLead('Okay, 3315 East Placeholder Street in Wichita, the owner wants a hundred and five thousand, vacant, boarded windows.')
+  assert.equal(b.address, '3315 E Placeholder St, Wichita, KS'); assert.equal(b.asking, 105000); assert.equal(b.notes, 'Vacant, boarded windows')
+  assert.equal(spokenLead('622 S Sample St Andover 79k wholesaler deal').source, 'Wholesaler')
+  assert.deepEqual(spokenLead(''), {})
+  assert.equal(wordsToNumbers('asking 1.2 million'), 'asking $1,200,000')
+  assert.deepEqual(parseScanReply('nope'), [])
+  const got = parseScanReply('{"properties":[{"address":"12 Elm St, Derby KS","asking":"85k","sqft":"1,100"},{"address":"12 Elm St, Derby KS"},{"address":"Call today"}],}')
+  assert.equal(got.length, 1); assert.equal(got[0].asking, 85000); assert.equal(got[0].sqft, 1100)
+})
+
+// ---- Deal report ----
+import { reportData } from '../src/model/report.js'
+test('the deal report carries the property, figures, the plan, all four strategies and the comps; no internal notes', () => {
+  const s = normalizeSettings({})
+  const d = normalizeDeal({ address: '1427 N Sample Ave, Wichita, KS 67203', asking: 79000, strategy: 'flip', stage: 'contract', notes: 'Seller is desperate',
+    facts: { beds: 3, baths: 1.5, sqft: 1210, yearBuilt: 1956 }, inputs: { arv: 170000, rent: 1450, rehab: 30000 },
+    lookup: { value: { estimate: 170000, low: 150000, high: 190000, comps: [{ address: '1418 N Sample Ave, Wichita, KS', price: 176000, beds: 3, baths: 1.5, sqft: 1210, distance: 0.31, date: '2026-09-18' }] } } })
+  const r = reportData(d, analyze(d, s), { now: new Date('2026-12-01T12:00:00') })
+  assert.equal(r.street, '1427 N Sample Ave'); assert.equal(r.place, 'Wichita, KS 67203')
+  assert.deepEqual(r.facts, ['3 bed', '1.5 bath', '1,210 sq ft', 'Built 1956'])
+  assert.equal(r.figures[0].label, 'Purchase price'); assert.equal(r.figures.length, 4)
+  assert.equal(r.plan.label, 'Flip'); assert.ok(r.plan.chosen)
+  assert.equal(r.strategies.length, 4); assert.ok(r.strategies.find((x) => x.id === 'flip').plan)
+  assert.equal(r.comps[0].perSqft, 145); assert.equal(r.comps[0].distance, '0.3 mi')
+  assert.equal(r.date, 'December 1, 2026'); assert.equal(r.fileName, '1427-n-sample-ave-deal-summary')
+  assert.ok(!JSON.stringify(r).includes('desperate'))
+})

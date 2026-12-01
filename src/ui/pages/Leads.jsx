@@ -14,6 +14,8 @@ import { LookupButton, verdictTone } from '../components/deal.jsx'
 import Swipe from '../components/Swipe.jsx'
 import { Columns, Bars, Split } from '../components/charts.jsx'
 import Insights from '../components/Insights.jsx'
+import { VoiceButton, ScanButton } from '../components/Capture.jsx'
+import { spokenLead } from '../../model/capture.js'
 import { leadInsights } from '../../model/insights.js'
 import { changeDeal, notify } from '../undo.js'
 
@@ -112,11 +114,11 @@ export function AddLead({ autoFocus, onAdded, inCard }) {
   const [more, setMore] = useState(!!inCard)
   const [read, setRead] = useState(null) // what the listing reader found, shown under the bar
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }))
-  const fill = (got, by) => {
-    const { address, asking, notes, ...house } = got
-    setF((x) => ({ ...x, address: address || x.address, asking: asking ?? x.asking, facts: { ...(x.facts || {}), ...house }, notes: notes || x.notes }))
+  const fill = (got, by, what = 'the listing') => {
+    const { address, asking, notes, source, ...house } = got
+    setF((x) => ({ ...x, address: address || x.address, asking: asking ?? x.asking, source: source || x.source, facts: { ...(x.facts || {}), ...house }, notes: notes || x.notes }))
     const bits = [address && 'address', asking && 'price', house.beds && `${house.beds} bd`, house.baths && `${house.baths} ba`, house.sqft && `${house.sqft.toLocaleString('en-US')} sq ft`, house.yearBuilt && `built ${house.yearBuilt}`, house.condition && `${house.condition} rehab`].filter(Boolean)
-    setRead(bits.length ? { text: `Read from the listing${by ? ' by AI' : ''}: ${bits.join(', ')}.`, busy: false } : { text: 'Couldn’t find an address in that. Type it in.', busy: false })
+    setRead(bits.length ? { text: `Read from ${what}${by ? ' by AI' : ''}: ${bits.join(', ')}.`, busy: false } : { text: 'Couldn’t find an address in that. Type it in.', busy: false })
   }
   const onPaste = (e) => {
     if (!smart.listingReader) return
@@ -130,6 +132,19 @@ export function AddLead({ autoFocus, onAdded, inCard }) {
         .catch(() => setRead((x) => ({ ...x, busy: false })))
     }
   }
+  // ✦ Say a lead: the plain reader fills the bar straight away, then the AI reads the same words when it's on.
+  const heard = (text) => {
+    const got = spokenLead(text)
+    fill(got, false, 'what you said')
+    setMore(true)
+    setRead((r) => ({ ...(r || {}), heard: text }))
+    if (hosted && smart.listingReader) {
+      setRead((r) => ({ ...(r || {}), busy: true }))
+      askAI(listingRequest(text)).then((r) => { const ai = parseListingReply(r.text); if (Object.keys(ai).length) { fill({ ...ai, address: got.address || ai.address, source: got.source }, true, 'what you said'); setRead((x) => ({ ...x, heard: text })) } else setRead((x) => ({ ...x, busy: false })) })
+        .catch(() => setRead((x) => ({ ...x, busy: false })))
+    }
+  }
+  const capErr = (text) => setRead({ text, busy: false, error: true })
   const submit = (e) => {
     e.preventDefault()
     if (!f.address.trim()) return
@@ -158,14 +173,20 @@ export function AddLead({ autoFocus, onAdded, inCard }) {
         <Select className="add-src" ariaLabel="Source" value={f.source} onChange={set('source')} options={[{ value: '', label: 'Source', menuLabel: 'None' }, ...SOURCES.map((s) => ({ value: s, label: s }))]} />
         <button type="submit" className="btn primary add-btn" disabled={!f.address.trim()}>Add</button>
       </form>
-      {read && <p className="read-note"><span className="ai-star">✦</span> {read.busy ? 'Reading the listing…' : read.text}{!read.busy && <button type="button" className="linkish" onClick={() => { setF(blank); setRead(null) }}>Clear</button>}</p>}
+      {read && <p className="read-note"><span className="ai-star">✦</span> {read.busy ? (read.heard ? 'Reading what you said…' : 'Reading the listing…') : read.text}{!read.busy && <button type="button" className="linkish" onClick={() => { setF(blank); setRead(null) }}>{read.error ? 'Dismiss' : 'Clear'}</button>}</p>}
+      {read?.heard && !read.busy && <p className="heard">“{read.heard}”</p>}
       {more
         ? <div className="add-more">
           <NumField label="Rehab" unit="$" value={f.rehab} onChange={set('rehab')} />
           <NumField label="ARV" unit="$" value={f.arv} onChange={set('arv')} />
           <NumField label="Rent" unit="$/mo" value={f.rent} onChange={set('rent')} />
         </div>
-        : !read && <button type="button" className="linkish more-link" onClick={() => setMore(true)}>More fields</button>}
+        : null}
+      <div className="capture-row">
+        <VoiceButton hosted={hosted} onText={heard} onError={capErr} />
+        <ScanButton hosted={hosted} onError={capErr} dispatch={dispatch} autoLookup={smart.autoLookup && hosted} />
+        {!more && <button type="button" className="linkish more-link" onClick={() => setMore(true)}>More fields</button>}
+      </div>
     </section>
   )
 }

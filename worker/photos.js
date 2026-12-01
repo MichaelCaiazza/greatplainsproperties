@@ -13,7 +13,7 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), { status
 const keyOf = (email, deal, id) => `${email}/${deal}/${id}`
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
-function toDataUrl(bytes, type) {
+export function toDataUrl(bytes, type) {
   let s = ''
   const u8 = new Uint8Array(bytes)
   for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000))
@@ -21,8 +21,8 @@ function toDataUrl(bytes, type) {
 }
 
 // Meta's licence must be accepted once per account before this model answers; do it the first time it's asked.
-async function runVision(env, image) {
-  const input = { messages: [{ role: 'user', content: photoPrompt() }], image, max_tokens: 700 }
+export async function runVision(env, image, prompt = photoPrompt(), max_tokens = 700) {
+  const input = { messages: [{ role: 'user', content: prompt }], image, max_tokens }
   try { return await env.AI.run(VISION_MODEL, input) } catch (e) {
     if (!/agree|licen[cs]e/i.test(String(e?.message || e))) throw e
     await env.AI.run(VISION_MODEL, { prompt: 'agree' })

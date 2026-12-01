@@ -2,6 +2,10 @@
 // lookup, ✦ Read this deal, and — once it's yours — what actually happened against what you projected.
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import StageFlow from '../components/StageFlow.jsx'
+import DealReport from '../components/DealReport.jsx'
+import { reportData } from '../../model/report.js'
+import { buildScope } from '../../model/rehab.js'
+import { photoUrl } from '../../storage/api.js'
 import { useStore, useSync } from '../../state/store.jsx'
 import { SOURCES, STAGE_DEFS, stagesFor, stageLabel, DEAL_INPUTS, ASSUMPTIONS, actualsFor, strategyLabel, LINKS, DEFAULTS, houseOf } from '../../model/schema.js'
 import { dealCsv, csvName } from '../../model/csv.js'
@@ -20,6 +24,8 @@ export default function Deal({ id }) {
   const { state, dispatch } = useStore()
   const deal = state.deals.find((d) => d.id === id)
   const a = useAnalysis(deal)
+  const [printing, setPrinting] = useState(false)
+  const sync = useSync()
   if (!deal) return <div className="page"><div className="empty"><p>Deal not found.</p><button type="button" className="btn" onClick={() => go('deals')}>Go to the pipeline</button></div></div>
   const box = buyBoxChecks(deal, a.p, state.settings.buyBox)
   const upd = (patch) => dispatch({ type: 'deal/update', id, patch })
@@ -36,6 +42,7 @@ export default function Deal({ id }) {
             const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: csvName(deal) })
             document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 1000)
           }}><Icon name="download" size={18} />Export CSV</button>
+          <button type="button" className="btn ghost sm" title="A one-page summary for a lender, partner or buyer. Print it or save it as a PDF." onClick={() => setPrinting(true)}><Icon name="file" size={18} />Deal report</button>
           <button type="button" className={`btn ghost sm icon-only flag ${deal.flagged ? 'on' : ''}`} aria-pressed={deal.flagged} title={deal.flagged ? 'Pinned' : 'Pin'} aria-label={deal.flagged ? 'Unpin' : 'Pin'} onClick={() => upd({ flagged: !deal.flagged })}><Icon name="pin" size={19} /></button>
           <ConfirmButton confirm="Delete" title="Delete this deal?" message={deal.address || 'This deal'} label="Delete deal" className="sm icon-only" onConfirm={() => { changeDeal(dispatch, deal, { type: 'deal/remove', id }, `Deleted ${String(deal.address || 'deal').split(',')[0]}`); back('deals') }}><Icon name="trash" size={19} /></ConfirmButton>
         </div>
@@ -91,6 +98,8 @@ export default function Deal({ id }) {
           </Panel>
         </div>
       </div>
+      {printing && <DealReport onDone={() => setPrinting(false)} data={reportData(deal, a, { scope: buildScope({ photos: deal.photos, picks: deal.scope, house: houseOf(deal), costs: state.settings.rehabCosts, contingencyPct: a.p.rehabContingency ?? DEFAULTS.rehabContingency }) })}
+        photos={sync.mode === 'live' || sync.mode === 'offline' ? [...deal.photos].sort((x, y) => (y.tags?.room === 'exterior') - (x.tags?.room === 'exterior')).slice(0, 3).map((p) => photoUrl(deal.id, p.id)) : []} />}
     </div>
   )
 }

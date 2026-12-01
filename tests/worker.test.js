@@ -219,3 +219,23 @@ test('photos: upload, view only your own, read by the vision model, delete', asy
   assert.equal(env.PHOTOS.m.size, 0)
   assert.equal((await raw({ ...ENV(), ALLOWED_EMAILS: '*' }, '/api/photos?deal=deal-1', { method: 'POST', body: jpeg, type: 'image/jpeg' })).status, 503)
 })
+
+test('capture: a spoken lead is transcribed; a photographed list comes back as properties', async () => {
+  const seen = []
+  const AI = { run: async (model, input) => {
+    seen.push(model)
+    if (/whisper/.test(model)) return { text: ' 1427 North Sample Avenue  Wichita asking 79 thousand ' }
+    return { response: 'Sure! {"properties":[{"address":"1427 N Sample Ave, Wichita, KS","asking":"$79,000","beds":3},{"address":"no number here"}]}' }
+  } }
+  const env = { ...ENV(), ALLOWED_EMAILS: '*', AI }
+  const v = await raw(env, '/api/capture/voice', { method: 'POST', body: JSON.stringify({ audio: 'UklGRg==' }), type: 'application/json' })
+  assert.equal(v.status, 200)
+  assert.equal((await v.json()).text, '1427 North Sample Avenue Wichita asking 79 thousand')
+  assert.equal((await raw(env, '/api/capture/voice', { method: 'POST', body: '{}', type: 'application/json' })).status, 400)
+  const sc = await raw(env, '/api/capture/scan', { method: 'POST', body: new Uint8Array([0xff, 0xd8, 0xff, 1]), type: 'image/jpeg' })
+  const j = await sc.json()
+  assert.equal(j.leads.length, 1); assert.equal(j.leads[0].asking, 79000); assert.equal(j.leads[0].beds, 3)
+  assert.equal((await raw(env, '/api/capture/scan', { method: 'POST', body: 'x', type: 'text/plain' })).status, 415)
+  assert.equal((await raw(env, '/api/capture/voice', { method: 'POST', body: '{}', type: 'application/json', email: 'stranger@x.com' })).status >= 400, true)
+  assert.ok(seen.includes('@cf/openai/whisper-large-v3-turbo'))
+})

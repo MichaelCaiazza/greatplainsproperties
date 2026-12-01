@@ -40,3 +40,15 @@ export async function uploadPhoto(dealId, file) {
 export const photoUrl = (dealId, id) => `/api/photos/${encodeURIComponent(dealId)}/${encodeURIComponent(id)}`
 export async function readPhoto(dealId, id) { needHost(); return api('photos/read', { method: 'POST', body: JSON.stringify({ deal: dealId, id }) }) }
 export async function deletePhoto(dealId, id) { needHost(); return api(`photos/${encodeURIComponent(dealId)}/${encodeURIComponent(id)}`, { method: 'DELETE' }) }
+
+// Fast capture (worker/capture.js): a lead said out loud, and a photographed list read into leads.
+export async function transcribeLead(audioBase64) { needHost(); return api('capture/voice', { method: 'POST', body: JSON.stringify({ audio: audioBase64 }) }) }
+export async function scanList(file) {
+  needHost()
+  const blob = await shrinkPhoto(file, 2000)
+  const r = await fetch('/api/capture/scan', { method: 'POST', credentials: 'same-origin', redirect: 'manual', headers: { 'content-type': blob.type || 'image/jpeg' }, body: blob })
+  if (r.type === 'opaqueredirect' || r.status === 401) throw new Error('Your sign-in expired. Reload the page.')
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.error || `Couldn’t read the photo (${r.status}).`)
+  return j
+}

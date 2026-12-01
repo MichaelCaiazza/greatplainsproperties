@@ -67,6 +67,7 @@ export default function Learn() {
         </tbody></table>
         <p>The deal page shows its stages as a track, with one button for the next step: <b>Make offer</b>, <b>Offer accepted</b>, <b>Close on purchase</b>, <b>Mark rented</b>, <b>List for sale</b>, <b>Sold</b> and so on. Each step asks for the number that just became real (the offer price, the contract price and closing date, the rent, the sale price) and fills it in for you. The strategy is chosen when the offer is accepted. Click a stage on the track to jump to it, and every move can be undone.</p>
         <p><b>Insights</b> on Leads and Pipeline chart what's coming in, where it comes from, how deals convert stage to stage, how long each stage takes, and the closings and offers coming up. Fold them away with the Insights heading.</p>
+        <p><b>Deal report</b>, at the top of a deal, makes a one-page summary in the GPP brand for a lender, partner or buyer: the property, the key numbers, the plan and its max offer, all four strategies, the rehab scope and the comps. Print it or choose Save as PDF. Notes and internal verdicts stay out.</p>
         <p>As each number becomes real (the purchase price, the rehab, the rent, the appraisal or the sale) put it under <b>Actuals</b>. Actuals replace estimates everywhere, and show how far off the projection was.</p>
       </Sec>
 
@@ -77,6 +78,8 @@ export default function Learn() {
           <tr><td><b><Starred text="✦ Rehab estimator" /></b></td><td>On a deal’s Numbers: light, medium or heavy, at your $/sq ft, plus {a.oldHousePct}% for a house built before 1960.</td></tr>
           <tr><td><b><Starred text="✦ Rehab scope" /></b></td><td>Add photos to a deal and the AI marks the room, each item it sees (cabinets, counters, flooring, bath, roof…) and its condition: good, refresh or replace. Each line is priced from your cost table in Settings, sized from the house, plus {a.rehabContingency}% contingency. Change any line, then use the total as the rehab budget. Roof, foundation, wiring, plumbing and the sewer line stay on a verify list.</td></tr>
           <tr><td><b><Starred text="✦ What the comps say" /></b></td><td>Against the sold comps: a missing bathroom or bedroom the comps pay for (with the cost and the ARV it adds), an ARV no comp supports, finishes a rental won’t earn back, and the kitchen and baths a flip has to win on.</td></tr>
+          <tr><td><b><Starred text="✦ Say a lead" /></b></td><td>Under Add lead: tap, say the address, the asking price and anything worth noting (“1427 North Sample Avenue, Wichita, asking 79 thousand, needs a roof”), tap Stop. The add bar fills in for you to check, then Add. Up to a minute.</td></tr>
+          <tr><td><b><Starred text="✦ Scan a list" /></b></td><td>Photograph a printed list, a wholesaler’s email, a mailer or a flyer. Every property with a street address comes back to check off and add in one go, with a source for the batch.</td></tr>
           <tr><td><b><Starred text="✦ Deal review" /></b></td><td>An AI second opinion: risks, due diligence and the next step. The figures stay the analysis engine’s.</td></tr>
           <tr><td><b><Starred text="✦ Offer letter" /></b></td><td>An offer email at your max offer, ready to copy. With AI on, it’s refined using your notes.</td></tr>
         </tbody></table>
