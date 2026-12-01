@@ -48,7 +48,7 @@ npm run build      # into dist/
 
 ## Deploy
 
-See **SETUP.md**: Cloudflare Worker + D1 + Workers AI, Sign in with Google. About 15 minutes.
+See **SETUP.md**: Cloudflare Worker + D1 + Workers AI, behind Cloudflare Access (as DealDesk). About 15 minutes.
 
 ## Project layout
 
@@ -62,7 +62,7 @@ src/storage    local.js (this device), cloud.js (sync), api.js (lookup, keys, AI
 src/ui         pages/ (Leads, Pipeline, Deal, Settings, Connections, Learn, SignIn), components/ (ui.jsx,
                deal.jsx, Swipe, Search, Tour, UndoBar), nav.js (routes, back), undo.js
 src/styles.css the one stylesheet, built on tokens
-worker.js      the API; worker/ auth.js (sign-in), lookup.js (RentCast), sign.js (signing, encryption)
+worker.js      the API; worker/ access.js (Cloudflare Access sign-in), lookup.js (RentCast), sign.js (encryption)
 schema.sql     two tables: records, server_kv
 public/        brand marks, app icons, manifest, service worker
 docs/brand/    the full Great Plains Properties brand kit and guide

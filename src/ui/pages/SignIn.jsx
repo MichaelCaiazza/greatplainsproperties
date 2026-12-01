@@ -1,20 +1,21 @@
-// The way in: the full Great Plains Properties logo and one or two sign-in buttons.
-import React, { useEffect, useState } from 'react'
+// Shown only when Cloudflare Access hasn't let a request through to the app: an expired sign-in (reload to sign in
+// again) or an email that isn't on ALLOWED_EMAILS (sign out to switch to another). Access itself does the signing in.
+import React from 'react'
+import { useSync } from '../../state/store.jsx'
 
 export default function SignIn() {
-  const [cfg, setCfg] = useState(null)
-  const error = new URLSearchParams(location.search).get('signin_error')
-  useEffect(() => { fetch('/auth/config').then((r) => r.json()).then(setCfg).catch(() => setCfg({})) }, [])
+  const sync = useSync()
+  const denied = !!sync.email
   return (
     <div className="signin">
       <div className="signin-card">
         <img className="signin-logo on-light" src="/brand/logo-green.png" alt="Great Plains Properties LLC" />
         <img className="signin-logo on-dark" src="/brand/logo-cream.png" alt="Great Plains Properties LLC" />
-        {error && <p className="note bad">{error}</p>}
+        <p className="dim">{denied ? sync.error : 'Your sign-in has expired.'}</p>
         <div className="signin-btns">
-          {cfg?.google && <a className="btn primary big" href="/auth/google/start">Sign in with Google</a>}
-          {cfg?.microsoft && <a className="btn big" href="/auth/microsoft/start">Sign in with Microsoft</a>}
-          {cfg && !cfg.google && !cfg.microsoft && <p className="dim">Sign-in isn’t set up on this site yet. SETUP.md › 3.</p>}
+          {denied
+            ? <a className="btn primary big" href="/cdn-cgi/access/logout">Sign in with another email</a>
+            : <button type="button" className="btn primary big" onClick={() => location.reload()}>Sign in</button>}
         </div>
       </div>
     </div>

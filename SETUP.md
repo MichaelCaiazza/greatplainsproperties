@@ -1,10 +1,11 @@
-# Deploying Great Plains Properties (Cloudflare Worker + D1, Sign in with Google / Microsoft)
+# Deploying Great Plains Properties (Cloudflare Worker + D1, Cloudflare Access sign-in)
 
-Same playbook as Signal. About 15 minutes, free. Everything is clicks in the Cloudflare dashboard; no terminal needed.
+Same playbook as DealDesk. About 15 minutes, free. Everything is clicks in the Cloudflare dashboard; no terminal needed.
 
 ```
-Browser ──► Worker "greatplainsproperties" (worker.js)
-            ├─ /auth/* → Sign in with Google or Microsoft; only emails in ALLOWED_EMAILS get in
+Cloudflare Access ──► signs you in (email code), then passes the request on with a signed token
+Browser ──► Access ──► Worker "greatplainsproperties" (worker.js)
+            ├─ checks the Access token (worker/access.js); only emails in ALLOWED_EMAILS get in
             ├─ /api/*  → D1 database "greatplainsproperties", every record keyed by the signed-in email;
             │            RentCast lookups; Workers AI for the ✦ features
             └─ /*      → the app, built into ./dist
@@ -39,33 +40,33 @@ Workers & Pages › **Create** › **Import a repository** (the Workers side, no
 Deploy. You get `https://greatplainsproperties.<you>.workers.dev`. That's `<address>` below.
 If a build fails, send the build log to be fixed.
 
-## 3. Secrets
-Workers & Pages › **greatplainsproperties** › Settings › **Variables and Secrets** › **Add**, type **Secret**, one at a time:
+## 3. Sign-in: Cloudflare Access
+Like DealDesk, the app sits behind Cloudflare Access; there is no sign-in of its own.
+
+1. Zero Trust › Access controls › **Policies** › **Add a policy**: name `Great Plains Properties - Michael`,
+   action **Allow**, Include › **Emails** › your addresses (one rule each) › Save.
+2. Workers & Pages › **greatplainsproperties** › **Access** › **Protect this Worker behind Access** ›
+   scope **All traffic** › pick that policy › **Apply Access**.
+3. On the same page, under **Application values**, copy the **AUD tag**, and the team name from the **JWKS** address
+   (`https://<team>.cloudflareaccess.com/...`). Put them in `wrangler.toml` as `ACCESS_AUD` and `ACCESS_TEAM` and push.
+   With them set, the Worker verifies every request's Access token rather than trusting a header.
+
+Login method: Access's **One-time PIN** (a code to your email) works with no setup; add Google in Zero Trust ›
+Integrations › Identity providers if you'd rather. Sessions last 24 hours. **Sign out** in the app ends the Access session.
+**Who gets in:** the Access policy decides who can reach the site; `ALLOWED_EMAILS` in `wrangler.toml` is a second
+check inside the app (`"*"` to leave it to Access). `BLOCKED_EMAILS` shuts named people out.
+
+## 4. Secrets (optional)
+Workers & Pages › **greatplainsproperties** › Settings › **Variables and Secrets** › **Add**, type **Secret**:
 
 | Name | Value |
 |---|---|
-| `TOKEN_KEY` | Any long random text, 40+ characters. Signs your sign-in and encrypts a saved RentCast key. A new one, not Signal's. If you ever change it, sign in again and re-enter the RentCast key. |
-| `GOOGLE_CLIENT_SECRET` | Signal's Google client secret (Google Auth Platform › Clients › Signal). Same app, same secret. |
-| `MS_CLIENT_SECRET` | Signal's Microsoft client secret value. Optional: only for Sign in with Microsoft. If you don't have the value any more, make a new one in Entra (Certificates & secrets) and update it in Signal too. |
-| `RENTCAST_KEY` | Optional: your RentCast API key from app.rentcast.io › API. Or skip it and paste the key in the app under Settings › Connections. |
-
-Secrets survive every deploy.
-
-## 4. Sign-in: add this site to Signal's sign-in apps
-`wrangler.toml` already holds Signal's Google and Microsoft client IDs. Each just needs this site's callback address:
-
-- **Google:** console.cloud.google.com › project **Signal** › Google Auth Platform › **Clients** › Signal › **Authorized redirect URIs** › **Add URI** › `https://<address>/auth/google/callback` › Save.
-- **Microsoft:** entra.microsoft.com › App registrations › **Signal** › Authentication › Web › **Add URI** › `https://<address>/auth/microsoft/callback` › Save.
-
-Google's sign-in screen will say "Signal" because it's Signal's app; that's expected.
-(To show "Great Plains Properties" there instead, make a separate Google client and put its ID in `wrangler.toml`.)
-
-**Who may sign in:** `ALLOWED_EMAILS` in `wrangler.toml` (as shipped: `mike.caiazza13@gmail.com, m.caiazza@outlook.com`).
-Anyone else is turned away. `BLOCKED_EMAILS` shuts named people out. Both are checked on every request.
+| `RENTCAST_KEY` | Your RentCast API key from app.rentcast.io › API. Or skip it and paste the key in the app under Settings › Connections. |
+| `TOKEN_KEY` | Any long random text. If set, a RentCast key saved from the app is stored encrypted. |
 
 ## 5. Verify
-Private window › `https://<address>/` › **Sign in with Google** › the app opens and the tour starts.
-- `/api/whoami` returns `{"email":"…","rows":0}`; signed out it returns 401.
+Private window › `https://<address>/` › Cloudflare Access asks for your email › enter the code it sends › the app opens and the tour starts.
+- `/api/whoami` returns `{"email":"…","rows":0}`.
 - The sidebar foot reads **Saved · your@email**.
 - Settings › Connections: RentCast **Connected** (or paste the key there), AI **On**, and **Test** answers.
 - Add a lead with a real address › **Look up** › the four strategies fill in.
@@ -76,14 +77,14 @@ The icon is the GPP key on a green tile. Sign in with the same email on every de
 
 ## 7. Updating
 Change code, push to `main`. Cloudflare rebuilds and redeploys in about a minute. Data lives in D1 and isn't touched.
-Only edit `wrangler.toml` to keep the Database ID, the sign-in IDs and the email list in it.
+Only edit `wrangler.toml` to keep the Database ID, the Access values and the email list in it.
 
 ## From a terminal instead (optional)
 ```
 npm install && npx wrangler login
 npx wrangler d1 create greatplainsproperties          # paste the id into wrangler.toml
 npx wrangler d1 execute greatplainsproperties --remote --file=schema.sql
-npx wrangler secret put TOKEN_KEY                      # and GOOGLE_CLIENT_SECRET, MS_CLIENT_SECRET, RENTCAST_KEY
+npx wrangler secret put RENTCAST_KEY                   # optional; TOKEN_KEY too
 npm run deploy
 ```
 

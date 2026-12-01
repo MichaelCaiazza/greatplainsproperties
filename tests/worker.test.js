@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import worker from '../worker.js'
-import { sessionCookie, isAllowed } from '../worker/auth.js'
+import { isAllowed, accessUser, verifyAccessJwt } from '../worker/access.js'
 import { lookup, kv, shape } from '../worker/lookup.js'
 import { seal, unseal } from '../worker/sign.js'
 
@@ -21,16 +21,21 @@ function fakeD1() {
   return { prepare: (sql) => stmt(sql), batch: async (list) => list.map((s) => s._exec()) }
 }
 const ENV = () => ({ DB: fakeD1(), TOKEN_KEY: 'test-key-please-change', ALLOWED_EMAILS: 'mike@example.com', ASSETS: { fetch: async () => new Response('app') } })
+// Cloudflare Access hands the Worker the signed-in email in this header (DealDesk's setup, no ACCESS_AUD).
 async function call(env, path, { method = 'GET', body, email = 'mike@example.com' } = {}) {
-  const cookie = email ? (await sessionCookie(env, email, 'Mike')).split(';')[0] : ''
-  const r = await worker.fetch(new Request(`https://deals.test${path}`, { method, headers: { cookie, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }), env)
+  const headers = { 'content-type': 'application/json', ...(email ? { 'Cf-Access-Authenticated-User-Email': email } : {}) }
+  const r = await worker.fetch(new Request(`https://deals.test${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined }), env)
   return { status: r.status, body: await r.json().catch(() => null) }
 }
 
-test('sign-in: only allowed emails get in; no cookie is 401', async () => {
+test('sign-in: only allowed emails get in; no Access email is 401', async () => {
   const env = ENV()
   assert.equal((await call(env, '/api/whoami', { email: null })).status, 401)
-  assert.equal((await call(env, '/api/whoami', { email: 'someone@else.com' })).status, 401)
+  const no = await call(env, '/api/whoami', { email: 'someone@else.com' })
+  assert.equal(no.status, 403); assert.match(no.body.error, /doesn’t have access/)
+  assert.equal((await call(env, '/api/whoami', { email: 'MIKE@example.com' })).body.email, 'mike@example.com')
+  const out = await worker.fetch(new Request('https://deals.test/auth/signout'), env)
+  assert.equal(out.status, 302); assert.match(out.headers.get('location'), /\/cdn-cgi\/access\/logout$/)
   const ok = await call(env, '/api/whoami')
   assert.equal(ok.status, 200); assert.equal(ok.body.email, 'mike@example.com')
   assert.equal(isAllowed({ ALLOWED_EMAILS: '*', BLOCKED_EMAILS: 'bad@x.com' }, 'bad@x.com'), false)
@@ -122,4 +127,42 @@ test('shape tolerates an empty answer', () => {
 test('everything else is the app', async () => {
   const r = await worker.fetch(new Request('https://deals.test/deals/abc'), ENV())
   assert.equal(await r.text(), 'app')
+})
+
+// A real RS256 token, signed the way Cloudflare Access signs one, checked against a stand-in for the team's certs.
+const b64u = (u8) => Buffer.from(u8).toString('base64url')
+async function accessToken(claims, { kid = 'k1', keyPair } = {}) {
+  const head = b64u(Buffer.from(JSON.stringify({ alg: 'RS256', kid, typ: 'JWT' })))
+  const body = b64u(Buffer.from(JSON.stringify(claims)))
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', keyPair.privateKey, new TextEncoder().encode(`${head}.${body}`))
+  return `${head}.${body}.${b64u(new Uint8Array(sig))}`
+}
+test('with ACCESS_TEAM and ACCESS_AUD, only a valid Access token for this app gets in', async () => {
+  const kp = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify'])
+  const other = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify'])
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', kp.publicKey)), kid: 'k1' }
+  let asked = ''
+  const fetcher = async (u) => { asked = u; return new Response(JSON.stringify({ keys: [jwk] })) }
+  const env = { ACCESS_TEAM: 'gpp', ACCESS_AUD: 'aud-123', ALLOWED_EMAILS: 'mike@example.com' }
+  const exp = Math.floor(Date.now() / 1000) + 600, iss = 'https://gpp.cloudflareaccess.com'
+  const good = await accessToken({ aud: ['aud-123'], email: 'Mike@Example.com', exp, iss }, { keyPair: kp })
+  assert.equal(await verifyAccessJwt(env, good, { fetcher }), 'mike@example.com')
+  assert.equal(asked, 'https://gpp.cloudflareaccess.com/cdn-cgi/access/certs')
+  assert.equal(await verifyAccessJwt(env, await accessToken({ aud: ['other-app'], email: 'mike@example.com', exp, iss }, { keyPair: kp }), { fetcher }), null)
+  assert.equal(await verifyAccessJwt(env, await accessToken({ aud: ['aud-123'], email: 'mike@example.com', exp: 1000, iss }, { keyPair: kp }), { fetcher }), null)
+  assert.equal(await verifyAccessJwt(env, await accessToken({ aud: ['aud-123'], email: 'mike@example.com', exp, iss }, { keyPair: other }), { fetcher }), null)
+  // With a token required, the bare email header alone is no longer enough.
+  const bare = new Request('https://deals.test/api/whoami', { headers: { 'Cf-Access-Authenticated-User-Email': 'mike@example.com' } })
+  assert.equal((await accessUser(bare, env, { fetcher })).status, 401)
+  const viaCookie = new Request('https://deals.test/api/whoami', { headers: { Cookie: `x=1; CF_Authorization=${good}` } })
+  assert.equal((await accessUser(viaCookie, env, { fetcher })).email, 'mike@example.com')
+})
+
+test('a RentCast key is kept as is without TOKEN_KEY, encrypted with it', async () => {
+  const { saveRentcastKey, rentcastKey } = await import('../worker/lookup.js')
+  for (const env of [{ DB: fakeD1() }, { DB: fakeD1(), TOKEN_KEY: 'k' }]) {
+    const store = kv(env, 'mike@example.com')
+    await saveRentcastKey(env, store, 'rc_live_123456')
+    assert.equal((await rentcastKey(env, store)).key, 'rc_live_123456')
+  }
 })

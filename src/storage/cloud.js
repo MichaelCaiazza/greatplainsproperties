@@ -34,14 +34,16 @@ export function queue(ops) {
 }
 
 export async function api(path, opts = {}) {
-  const r = await fetch(`/api/${path}`, { credentials: 'same-origin', cache: 'no-store', ...opts, headers: { 'content-type': 'application/json', ...(opts.headers || {}) } })
+  const r = await fetch(`/api/${path}`, { credentials: 'same-origin', cache: 'no-store', redirect: 'manual', ...opts, headers: { 'content-type': 'application/json', ...(opts.headers || {}) } })
+  // Cloudflare Access answers an expired sign-in by redirecting to its login page: that's "sign in again".
+  if (r.type === 'opaqueredirect') { const e = new Error('Your Cloudflare Access sign-in has expired.'); e.status = 401; throw e }
   if (!(r.headers.get('content-type') || '').includes('application/json')) { const e = new Error(`The server answered with an error page (${r.status}). Changes stay on this device and go again shortly.`); e.notApi = true; e.status = r.status; throw e }
   const body = await r.json()
   if (!r.ok) { const e = new Error(body.error || `HTTP ${r.status}`); e.status = r.status; e.body = body; throw e }
   return body
 }
 const failed = (e) => {
-  if (e.status === 401) set({ mode: 'signin' })
+  if (e.status === 401 || e.status === 403) set({ mode: 'signin', error: e.message, email: e.body?.email || null })
   else if (!navigator.onLine || e instanceof TypeError) set({ mode: 'offline' })
   else set({ error: e.message })
 }
@@ -109,7 +111,7 @@ export async function start(stateGetter, dispatcher) {
     set({ mode: 'live', email: who.email, name: who.name })
     await flush(); await pull()
   } catch (e) {
-    if (e.status === 401) set({ mode: 'signin' })
+    if (e.status === 401 || e.status === 403) set({ mode: 'signin', error: e.message, email: e.body?.email || null })
     else if (e.notApi || e instanceof TypeError || e instanceof SyntaxError) set({ mode: 'local' }) // not served by the Worker
     else set({ mode: 'error', error: e.message })
   }
@@ -124,8 +126,7 @@ export async function start(stateGetter, dispatcher) {
 
 export async function signOut() {
   try { await flush() } catch {}
-  await fetch('/auth/signout', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
-  location.reload()
+  location.href = '/cdn-cgi/access/logout' // Cloudflare Access ends the session; the next visit signs in again
 }
 
 // Import: what's imported wins over the server's copy.

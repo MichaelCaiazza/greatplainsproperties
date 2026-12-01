@@ -1,5 +1,5 @@
 // Great Plains Properties API (Cloudflare Worker). Serves the built app from ./dist and these under /api/, keyed by the signed-in
-// email (Sign in with Google or Microsoft, worker/auth.js):
+// email (Cloudflare Access, worker/access.js):
 //   GET    /api/whoami                 → { email, name, rows }
 //   GET    /api/all?since=&after=&limit= → a page of records: { deals: [...], settings: {...}, deleted: [...], at, more? }
 //   DELETE /api/all                    → every record for this email (Settings › Erase everything)
@@ -7,7 +7,7 @@
 //   POST   /api/lookup { address, force? } → RentCast property, rent and value (worker/lookup.js)
 //   GET    /api/keys  · PUT /api/keys { rentcast } → whether a RentCast key is set (masked) and this month's calls
 //   POST   /api/ai { system?, messages, max_tokens? } → { text, model }   · GET /api/ai/test
-import { handleAuth, sessionFrom, sessionCookie, shouldRenew } from './worker/auth.js'
+import { accessUser } from './worker/access.js'
 import { kv, lookup, rentcastKey, saveRentcastKey, usage, mask } from './worker/lookup.js'
 
 export const COLLECTIONS = ['deals']
@@ -20,12 +20,7 @@ export const AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json;charset=UTF-8', 'cache-control': 'no-store' } })
 
-async function userFrom(request, env) {
-  const s = await sessionFrom(request, env)
-  if (s) return { email: s.e, name: s.n, session: s }
-  // DEV_EMAIL belongs in .dev.vars for `wrangler dev` only
-  return env.DEV_EMAIL ? { email: String(env.DEV_EMAIL).toLowerCase().trim(), name: '', session: null } : null
-}
+
 
 // ---- AI ----------------------------------------------------------------------------------------------------------
 async function handleAi(request, env, url) {
@@ -81,8 +76,8 @@ export function pageOf(rows) {
 }
 
 async function handleApi(request, env, url) {
-  const who = await userFrom(request, env)
-  if (!who) return json({ error: 'Not signed in.' }, 401)
+  const who = await accessUser(request, env) // Cloudflare Access (worker/access.js)
+  if (!who.email || who.error) return json({ error: who.error, email: who.email || null }, who.status || 401)
   const email = who.email, method = request.method, path = url.pathname, now = Date.now()
   if (path === '/api/ai' || path === '/api/ai/test') return handleAi(request, env, url)
   if (!env.DB) return json({ error: 'No D1 binding named DB.' }, 500)
@@ -90,9 +85,7 @@ async function handleApi(request, env, url) {
 
   if (path === '/api/whoami' && method === 'GET') {
     const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM records WHERE user_email = ? AND deleted = 0').bind(email).first()
-    const res = json({ email, name: who.name || '', rows: r?.n ?? 0 })
-    if (shouldRenew(who.session)) res.headers.append('Set-Cookie', await sessionCookie(env, email, who.name)) // stay signed in while you use it
-    return res
+    return json({ email, name: '', rows: r?.n ?? 0 })
   }
   if (path === '/api/all' && method === 'GET') {
     const q = pullQuery(url.searchParams)
@@ -148,7 +141,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url)
     try {
-      if (url.pathname.startsWith('/auth/')) return await handleAuth(request, env, url)
+      // Signing out is Access's: its logout ends the session for this app (and the Access team's sign-in).
+      if (url.pathname === '/auth/signout') return Response.redirect(`${url.origin}/cdn-cgi/access/logout`, 302)
       if (url.pathname.startsWith('/api/')) return await handleApi(request, env, url)
     } catch (e) { return json({ error: String(e?.message || e).slice(0, 300) }, 500) }
     return env.ASSETS.fetch(request)

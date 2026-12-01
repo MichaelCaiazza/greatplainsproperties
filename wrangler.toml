@@ -13,7 +13,7 @@ command = "npm run build"
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-# Page visits to /api/... and /auth/... go to the Worker, not the single-page fallback (sign-in redirects need this).
+# Page visits to /api/... and /auth/signout go to the Worker, not the single-page fallback.
 run_worker_first = ["/api/*", "/auth/*"]
 
 [[d1_databases]]
@@ -26,15 +26,15 @@ database_id = "319f22b5-4bfb-4199-b99f-72e6b0793eed"
 binding = "AI"
 
 [vars]
-# Who may sign in: a comma-separated list of emails, or "*" for anyone. Checked on every request.
+# Sign-in is Cloudflare Access (worker/access.js), as in DealDesk. Access is on for all traffic on this Worker
+# (Workers & Pages › greatplainsproperties › Access), with the policy "Great Plains Properties - Michael".
+# These two let the Worker verify every signed-in request's Access token, not just trust a header. Both are public
+# identifiers (not secrets): the Access team name and this Access application's AUD tag, from that same Access page.
+ACCESS_TEAM = "mike-caiazza13"
+ACCESS_AUD = "223e6e469efb77a29ce22b0ab213cfe89ed567f1bca79bc6911212f4826c8617"
+# Who may use the app once Access lets them through: a comma-separated list, or "*" for anyone Access allows.
 ALLOWED_EMAILS = "mike.caiazza13@gmail.com, m.caiazza@outlook.com"
 BLOCKED_EMAILS = ""
-# Public sign-in app IDs (not secrets): Signal's own Google and Microsoft registrations, reused. Each needs this
-# site's callback address added to it (SETUP.md › 4).
-GOOGLE_CLIENT_ID = "365661224749-g1iurnvddsioje964t1ei2s5b097f0s1.apps.googleusercontent.com"
-MS_CLIENT_ID = "b31582ed-44c2-43f6-89f0-1a5a95fe8949"
-# Secrets, never in this file:
-#   npx wrangler secret put TOKEN_KEY             (any long random text: signs sessions, encrypts the RentCast key)
-#   npx wrangler secret put GOOGLE_CLIENT_SECRET
-#   npx wrangler secret put MS_CLIENT_SECRET      (optional: only for Sign in with Microsoft)
-#   npx wrangler secret put RENTCAST_KEY          (optional: otherwise paste it in Settings)
+# Secrets, never in this file (Workers & Pages › greatplainsproperties › Settings › Variables and Secrets):
+#   RENTCAST_KEY   optional: otherwise paste it in the app under Settings › Connections
+#   TOKEN_KEY      optional: any long random text; encrypts a RentCast key saved from the app

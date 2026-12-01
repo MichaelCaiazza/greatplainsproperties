@@ -2,7 +2,7 @@
 
 ```
 Browser (React 19, Vite)                         Cloudflare Worker (worker.js)
-  src/ui  pages ── useStore() ── src/state/store.jsx      /auth/*  worker/auth.js   Google / Microsoft sign-in, session cookie
+  src/ui  pages ── useStore() ── src/state/store.jsx      Access   worker/access.js Cloudflare Access token → email
                      │  reducer, stamps updatedAt          /api/all, /api/batch       records table (D1)
                      ├─ src/storage/local.js  (device)     /api/lookup  worker/lookup.js  RentCast, cached 30 days
                      └─ src/storage/cloud.js  (sync) ───►  /api/keys                  server_kv table (sealed key)
@@ -21,7 +21,7 @@ Browser (React 19, Vite)                         Cloudflare Worker (worker.js)
   field they don't copy is dropped.
 - **The engine owns the math; AI owns judgment.** `ai.js` hands the model the engine's numbers as facts. Pages call
   `askAI()`, never a model provider.
-- **Secrets never reach the browser.** The RentCast key is sealed with AES-GCM (TOKEN_KEY) in `server_kv`, which
+- **Secrets never reach the browser.** The RentCast key is kept server-side in `server_kv` (sealed with AES-GCM when TOKEN_KEY is set), which
   `/api/all` never reads.
 
 ## The engine (`src/model/analyze.js`)

@@ -22,9 +22,11 @@ export async function rentcastKey(env, store) {
   if (env.RENTCAST_KEY) return { key: env.RENTCAST_KEY, fromEnv: true }
   const row = await store.get('rentcast_key')
   if (!row) return { key: null, fromEnv: false }
+  if (row.value.startsWith('plain:')) return { key: row.value.slice(6), fromEnv: false }
   try { return { key: await unseal(env, row.value), fromEnv: false } } catch { return { key: null, fromEnv: false } }
 }
-export const saveRentcastKey = async (env, store, key) => (key ? store.put('rentcast_key', await seal(env, key)) : store.del('rentcast_key'))
+// Encrypted with TOKEN_KEY when that secret is set; otherwise kept as is, server-side only, as DealDesk does.
+export const saveRentcastKey = async (env, store, key) => (key ? store.put('rentcast_key', env.TOKEN_KEY ? await seal(env, key) : `plain:${key}`) : store.del('rentcast_key'))
 export async function usage(store, now = Date.now()) {
   const row = await store.get('rentcast_usage')
   let u = { month: monthKey(now), calls: 0 }

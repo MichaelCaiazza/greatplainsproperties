@@ -52,7 +52,7 @@ export default function Connections() {
       </Panel>
 
       <Panel title="Sign-in">
-        <p className={sync.email ? '' : 'dim'}>{sync.email ? `Signed in as ${sync.email}` : 'Google or Microsoft, in the deployed app.'}</p>
+        <p className={sync.email ? '' : 'dim'}>{sync.email ? `Signed in as ${sync.email}` : 'Cloudflare Access, in the deployed app.'}</p>
       </Panel>
     </div>
   )
