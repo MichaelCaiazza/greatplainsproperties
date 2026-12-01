@@ -4,7 +4,6 @@ import React, { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { usd } from '../../model/fmt.js'
 
-const money = (n, unit) => (n == null ? '—' : unit === '$/mo' ? `${usd(n)}/mo` : usd(n))
 const shortDate = (d) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '')
 
 // Mount → wait for the logo and photos → print → onDone.
@@ -26,11 +25,12 @@ export default function DealReport({ data, photos = [], onDone }) {
   }, [])
 
   const d = data
+  const rent = d.comps.kind === 'rent'
   return createPortal(
     <article ref={root} className="print-report" aria-hidden="true">
       <header className="rp-head">
         <img src="/brand/logo-green.png" alt="Great Plains Properties" className="rp-logo" />
-        <div className="rp-meta"><span className="rp-kicker">Deal summary</span><span>{d.date}</span></div>
+        <div className="rp-meta"><span className="rp-kicker">{d.strategy.label} summary</span><span>{d.date}</span></div>
       </header>
 
       <section className="rp-title">
@@ -41,45 +41,34 @@ export default function DealReport({ data, photos = [], onDone }) {
       {photos.length > 0 && <div className={`rp-photos n${photos.length}`}>{photos.map((src) => <img key={src} src={src} alt="" />)}</div>}
 
       {d.figures.length > 0 && (
-        <dl className="rp-figures">
-          {d.figures.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{money(f.value, f.unit)}</dd></div>)}
+        <dl className="rp-figures" style={{ gridTemplateColumns: `repeat(${d.figures.length}, 1fr)` }}>
+          {d.figures.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
         </dl>
       )}
 
-      {d.plan && (
-        <section className="rp-plan">
-          <div>
-            <span className="rp-kicker">{d.plan.chosen ? 'Plan' : 'Best fit'} · {d.plan.label}</span>
-            {d.plan.headline && <p>{d.plan.headline}</p>}
-          </div>
-          {d.plan.maxOffer != null && <div className="rp-max"><span>Max offer</span><b>{usd(d.plan.maxOffer)}</b></div>}
-        </section>
-      )}
+      <section className="rp-plan">
+        <div>
+          <span className="rp-kicker">{d.strategy.label} · {d.strategy.long}</span>
+          <p>{d.headline}</p>
+        </div>
+        {d.result && <div className="rp-max"><span>{d.result.label}</span><b>{d.result.value}</b>{d.result.sub && <em>{d.result.sub}</em>}</div>}
+      </section>
 
-      <div className="rp-cols">
-        <section>
-          <h2>Four ways to run it</h2>
-          <table className="rp-table">
-            <thead><tr><th>Strategy</th><th className="num">Max offer</th><th>At this price</th></tr></thead>
-            <tbody>
-              {d.strategies.map((s) => (
-                <tr key={s.id} className={s.plan ? 'is-plan' : ''}>
-                  <td>{s.label}{s.plan && <span className="rp-tag">{d.plan?.chosen ? 'Plan' : 'Best'}</span>}</td>
-                  <td className="num">{s.ready ? (s.maxOffer != null ? usd(s.maxOffer) : 'None') : '—'}</td>
-                  <td className="rp-res">{s.result}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="rp-note">Max offer: the highest price at which the strategy still meets its return targets.</p>
-        </section>
-        {d.metrics.length > 0 && (
+      {d.ready && (
+        <div className="rp-cols">
           <section>
-            <h2>{d.plan?.label} numbers</h2>
+            <h2>The numbers</h2>
             <dl className="rp-metrics">{d.metrics.map((m) => <div key={m.label}><dt>{m.label}</dt><dd>{m.value}</dd></div>)}</dl>
           </section>
-        )}
-      </div>
+          {d.stress.length > 0 && (
+            <section>
+              <h2>If things go worse</h2>
+              <dl className="rp-metrics rp-stress">{d.stress.map((t) => <div key={t.label} className={t.label.startsWith('All') ? 'all' : ''}><dt>{t.label}</dt><dd>{t.value}<span className={t.holds ? 'ok' : 'no'}>{t.holds ? 'Holds' : 'Misses'}</span></dd></div>)}</dl>
+              <p className="rp-note">Holds: still meets the return target.</p>
+            </section>
+          )}
+        </div>
+      )}
 
       {d.rehab && (
         <section className="rp-block">
@@ -92,14 +81,14 @@ export default function DealReport({ data, photos = [], onDone }) {
         </section>
       )}
 
-      {d.comps.length > 0 && (
+      {d.comps.list.length > 0 && (
         <section className="rp-block">
-          <h2>Comparable sales{d.valueRange && <span className="rp-h-note">Value range {usd(d.valueRange[0])} – {usd(d.valueRange[1])}</span>}</h2>
+          <h2>{rent ? 'Comparable rentals' : 'Comparable sales'}{d.comps.range && <span className="rp-h-note">{d.comps.range}</span>}</h2>
           <table className="rp-table">
-            <thead><tr><th>Address</th><th className="num">Sold</th><th className="num">Bd / Ba</th><th className="num">Sq ft</th><th className="num">$/sq ft</th><th className="num">Distance</th><th className="num">Date</th></tr></thead>
+            <thead><tr><th>Address</th><th className="num">{rent ? 'Rent' : 'Sold'}</th><th className="num">Bd / Ba</th><th className="num">Sq ft</th>{!rent && <th className="num">$/sq ft</th>}<th className="num">Distance</th>{!rent && <th className="num">Date</th>}</tr></thead>
             <tbody>
-              {d.comps.map((c) => (
-                <tr key={c.address + c.price}><td>{c.address}</td><td className="num">{usd(c.price)}</td><td className="num">{c.bedBath}</td><td className="num">{c.sqft ? c.sqft.toLocaleString('en-US') : ''}</td><td className="num">{c.perSqft ? usd(c.perSqft) : ''}</td><td className="num">{c.distance}</td><td className="num">{shortDate(c.date)}</td></tr>
+              {d.comps.list.map((c) => (
+                <tr key={c.address + c.price}><td>{c.address}</td><td className="num">{rent ? `${usd(c.price)}/mo` : usd(c.price)}</td><td className="num">{c.bedBath}</td><td className="num">{c.sqft ? c.sqft.toLocaleString('en-US') : ''}</td>{!rent && <td className="num">{c.perSqft ? usd(c.perSqft) : ''}</td>}<td className="num">{c.distance}</td>{!rent && <td className="num">{shortDate(c.date)}</td>}</tr>
               ))}
             </tbody>
           </table>
@@ -108,7 +97,7 @@ export default function DealReport({ data, photos = [], onDone }) {
 
       <footer className="rp-foot">
         <span>Great Plains Properties LLC  ·  Wichita, Kansas</span>
-        <span>Estimates for discussion. Not an appraisal or an offer.</span>
+        <span>Projections for discussion. Not an appraisal, an offer or a guarantee of returns.</span>
       </footer>
     </article>,
     document.body,

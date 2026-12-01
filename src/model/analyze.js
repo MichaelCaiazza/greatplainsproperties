@@ -230,6 +230,13 @@ export const VERDICTS = {
 }
 const NEGOTIATE_FLOOR = 0.85 // a max offer within 15% of the price is worth an offer
 
+// One strategy's verdict at the deal's price, for a deal analyzed as that strategy.
+export function strategyVerdict(s, price) {
+  if (!s?.ready || price == null) return 'incomplete'
+  if (s.maxOffer == null) return 'no'
+  return s.maxOffer >= price ? 'works' : s.maxOffer >= price * NEGOTIATE_FLOOR ? 'negotiate' : 'no'
+}
+
 export function analyze(deal, settings = {}) {
   const r = resolve(deal, settings)
   const { p } = r

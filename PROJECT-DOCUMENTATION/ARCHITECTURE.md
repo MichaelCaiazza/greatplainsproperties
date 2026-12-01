@@ -37,7 +37,8 @@ plain-HTML charts in `src/ui/components/charts.jsx` inside the foldable `Insight
 the source, the rest as a note) and parses the vision model's reading of a photographed list; `worker/capture.js`
 serves `/api/capture/voice` (Whisper large v3 turbo, 16 kHz WAV made in the browser) and `/api/capture/scan` (the
 vision model; nothing stored). `src/ui/components/Capture.jsx` is the two buttons under the add bar and the review
-card. `src/model/report.js` picks what an outside reader sees; `src/ui/components/DealReport.jsx` lays it out for
+card. `src/model/report.js` picks what an outside reader sees, for the deal's selected strategy only (no max offers or
+other strategies; the CSV keeps everything); `src/ui/components/DealReport.jsx` lays it out for
 print (letter, one page, always on white) and the browser's Save as PDF.
 
 ## The engine (`src/model/analyze.js`)

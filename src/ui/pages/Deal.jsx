@@ -11,12 +11,12 @@ import { SOURCES, STAGE_DEFS, stagesFor, stageLabel, DEAL_INPUTS, ASSUMPTIONS, a
 import { dealCsv, csvName } from '../../model/csv.js'
 import { REHAB_LEVELS, rehabEstimate, offerDraft, offerRequest, LINK_URL, isStale } from '../../model/smart.js'
 import { usd, shortDate } from '../../model/fmt.js'
-import { analyze, buyBoxChecks } from '../../model/analyze.js'
+import { analyze, buyBoxChecks, strategyVerdict } from '../../model/analyze.js'
 import { readDealRequest, parseRead } from '../../model/ai.js'
 import { askAI } from '../../storage/api.js'
 import { go, back } from '../nav.js'
 import { changeDeal } from '../undo.js'
-import { Icon, NumField, TextField, Select, Panel, Chip, ConfirmButton, Tip } from '../components/ui.jsx'
+import { Icon, NumField, TextField, Select, Panel, Chip, ConfirmButton, Tip, Dialog } from '../components/ui.jsx'
 import { useAnalysis, VerdictChip, LookupButton } from '../components/deal.jsx'
 import RehabScope from '../components/RehabScope.jsx'
 
@@ -25,12 +25,16 @@ export default function Deal({ id }) {
   const deal = state.deals.find((d) => d.id === id)
   const a = useAnalysis(deal)
   const [printing, setPrinting] = useState(false)
+  const [picking, setPicking] = useState(false)
   const sync = useSync()
   if (!deal) return <div className="page"><div className="empty"><p>Deal not found.</p><button type="button" className="btn" onClick={() => go('deals')}>Go to the pipeline</button></div></div>
   const box = buyBoxChecks(deal, a.p, state.settings.buyBox)
   const upd = (patch) => dispatch({ type: 'deal/update', id, patch })
   const roadIndex = stagesFor(deal.strategy).indexOf(deal.stage)
   const owned = roadIndex >= stagesFor(null).indexOf('contract') || STAGE_DEFS[deal.stage].done
+  const early = ['lead', 'analyzing', 'offer', 'killed'].includes(deal.stage) // the strategy can still change freely
+  const chosen = a.strategies.find((s) => s.id === deal.strategy) || null
+  const focusVerdict = chosen ? strategyVerdict(chosen, a.p.purchase) : a.verdict
 
   return (
     <div className="page deal">
@@ -42,7 +46,7 @@ export default function Deal({ id }) {
             const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: csvName(deal) })
             document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 1000)
           }}><Icon name="download" size={18} />Export CSV</button>
-          <button type="button" className="btn ghost sm" title="A one-page summary for a lender, partner or buyer. Print it or save it as a PDF." onClick={() => setPrinting(true)}><Icon name="file" size={18} />Deal report</button>
+          <button type="button" className="btn ghost sm" title="A one-page summary of the selected strategy for an investor, lender or partner. Print it or save it as a PDF." onClick={() => (deal.strategy ? setPrinting(true) : setPicking(true))}><Icon name="file" size={18} />Deal report</button>
           <button type="button" className={`btn ghost sm icon-only flag ${deal.flagged ? 'on' : ''}`} aria-pressed={deal.flagged} title={deal.flagged ? 'Pinned' : 'Pin'} aria-label={deal.flagged ? 'Unpin' : 'Pin'} onClick={() => upd({ flagged: !deal.flagged })}><Icon name="pin" size={19} /></button>
           <ConfirmButton confirm="Delete" title="Delete this deal?" message={deal.address || 'This deal'} label="Delete deal" className="sm icon-only" onConfirm={() => { changeDeal(dispatch, deal, { type: 'deal/remove', id }, `Deleted ${String(deal.address || 'deal').split(',')[0]}`); back('deals') }}><Icon name="trash" size={19} /></ConfirmButton>
         </div>
@@ -58,22 +62,24 @@ export default function Deal({ id }) {
 
       <StageFlow deal={deal} a={a} dispatch={dispatch} />
 
-      <section className={`verdict-band ${a.verdict}`}>
+      <section className={`verdict-band ${focusVerdict}`}>
         <div className="vb-main">
-          <div className="vb-h"><VerdictChip verdict={a.verdict} /></div>
-          <p>{a.summary}</p>
+          <div className="vb-h"><VerdictChip verdict={focusVerdict} />{chosen && <span className="vb-strat">{chosen.label}</span>}</div>
+          <p>{chosen ? (chosen.at ? chosen.at.headline : `Needs ${chosen.missing.join(' and ')} to run as ${chosen.label}.`) : a.summary}</p>
         </div>
         <div className="vb-nums">
           <div><span className="k">{a.from.purchase === 'asking' ? 'Asking' : 'Price'}</span><span className="v">{usd(a.p.purchase)}</span></div>
-          <div><span className="k">Best max offer</span><span className="v copper">{a.best ? usd(a.strategies.find((s) => s.id === a.best).maxOffer) : '—'}</span></div>
+          <div><span className="k">{chosen ? `Max offer · ${chosen.label}` : 'Best max offer'}</span><span className="v copper">{chosen ? usd(chosen.maxOffer) : a.best ? usd(a.strategies.find((s) => s.id === a.best).maxOffer) : '—'}</span></div>
         </div>
       </section>
       {box.length > 0 && <div className="box-checks">{box.map((c) => <Chip key={c.text} tone={c.ok ? 'good' : 'warn'}>{c.text}</Chip>)}</div>}
       {a.warnings.length > 0 && <ul className="warnings">{a.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
 
-      <div className="strategies">
-        {a.strategies.map((s) => <StrategyCard key={s.id} s={s} best={a.best === s.id} chosen={deal.strategy === s.id} price={a.p.purchase} onChoose={() => upd({ strategy: deal.strategy === s.id ? null : s.id })} />)}
-      </div>
+      {chosen
+        ? <StrategyFocus s={chosen} a={a} canSwitch={early} onSwitch={(id) => upd({ strategy: id })} />
+        : <div className="strategies">
+          {a.strategies.map((s) => <StrategyCard key={s.id} s={s} best={a.best === s.id} chosen={false} price={a.p.purchase} onChoose={() => upd({ strategy: s.id })} />)}
+        </div>}
 
       <div className="deal-cols">
         <div className="deal-col">
@@ -98,12 +104,59 @@ export default function Deal({ id }) {
           </Panel>
         </div>
       </div>
+      {picking && <ReportStrategy a={a} onClose={() => setPicking(false)} onPick={(id) => { upd({ strategy: id }); setPrinting(true) }} />}
       {printing && <DealReport onDone={() => setPrinting(false)} data={reportData(deal, a, { scope: buildScope({ photos: deal.photos, picks: deal.scope, house: houseOf(deal), costs: state.settings.rehabCosts, contingencyPct: a.p.rehabContingency ?? DEFAULTS.rehabContingency }) })}
         photos={sync.mode === 'live' || sync.mode === 'offline' ? [...deal.photos].sort((x, y) => (y.tags?.room === 'exterior') - (x.tags?.room === 'exterior')).slice(0, 3).map((p) => photoUrl(deal.id, p.id)) : []} />}
     </div>
   )
 }
 
+
+// The deal analyzed as one strategy: switch between the four along the top, its max offer and targets, every number.
+function StrategyFocus({ s, a, canSwitch, onSwitch }) {
+  return (
+    <section className="focus">
+      <div className="focus-top">
+        {canSwitch
+          ? <div className="focus-switch" role="radiogroup" aria-label="Strategy">
+            {a.strategies.map((x) => (
+              <button key={x.id} type="button" role="radio" aria-checked={x.id === s.id} className={x.id === s.id ? 'on' : ''} onClick={() => x.id !== s.id && onSwitch(x.id)}>
+                <span>{x.label}{a.best === x.id && <i className="best-dot" title="Highest max offer" />}</span>
+                <small>{x.ready ? (x.maxOffer != null ? usd(x.maxOffer, { k: true }) : 'None') : '—'}</small>
+              </button>
+            ))}
+          </div>
+          : <h3 className="focus-name">{s.label}</h3>}
+        {canSwitch && <button type="button" className="linkish" onClick={() => onSwitch(null)}>Compare all four</button>}
+      </div>
+      {!s.ready
+        ? <p className="dim">Needs {s.missing.join(' and ')} to run as {s.label}. Add {s.missing.length > 1 ? 'them' : 'it'} under Numbers.</p>
+        : <div className="focus-body">
+          <div className="focus-left">
+            <div className="strat-offer">
+              <span className="k">Max offer</span>
+              <span className="v">{s.maxOffer != null ? usd(s.maxOffer) : 'None'}</span>
+              {s.room != null && <span className={`room ${s.room >= 0 ? 'good' : 'bad'}`}>{s.room >= 0 ? `${usd(s.room)} under the price` : `${usd(-s.room)} over the price`}</span>}
+              {s.maxOffer == null && s.blocker && <span className="room bad">No price meets: {s.blocker}</span>}
+            </div>
+            {s.at && <ul className="checks">{s.at.checks.map((c) => <li key={c.label} className={c.ok ? 'ok' : 'no'}><Icon name={c.ok ? 'check' : 'x'} size={14} /><span>{c.text}</span></li>)}</ul>}
+          </div>
+          {s.at && <dl className="metrics focus-metrics">{s.at.metrics.map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</dl>}
+        </div>}
+    </section>
+  )
+}
+
+// No strategy selected yet: the report is about one, so pick it first (it becomes the deal's strategy).
+function ReportStrategy({ a, onClose, onPick }) {
+  const [id, setId] = useState(a.best || 'flip')
+  return (
+    <Dialog title="Which strategy is the report for?" confirm="Make report" onClose={onClose} onConfirm={() => onPick(id)}>
+      <p className="dim">The report covers one strategy, the way you’d present it. This also selects it on the deal.</p>
+      <Select label="Strategy" value={id} onChange={setId} options={a.strategies.map((s) => ({ value: s.id, label: `${s.label}${s.ready && s.maxOffer != null ? ` · max offer ${usd(s.maxOffer)}` : s.ready ? '' : ' · needs numbers'}` }))} />
+    </Dialog>
+  )
+}
 
 function StrategyCard({ s, best, chosen, price, onChoose }) {
   const [open, setOpen] = useState(false)

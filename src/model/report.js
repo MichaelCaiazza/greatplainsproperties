@@ -1,62 +1,66 @@
-// The deal report: one clean page in the GPP brand to hand to a lender, partner or buyer. Only what an outside
-// reader needs: the property, the key numbers, the plan, how all four strategies price it, the rehab scope and the
-// comps. No internal verdicts or notes. Pure; src/ui/components/DealReport.jsx lays it out for print / Save as PDF.
-import { STRATEGIES, strategyLabel, houseOf } from './schema.js'
+// The deal report: one clean page in the GPP brand to hand to an investor, lender or partner, about ONE strategy (the
+// one selected on the deal). Only what an outside reader needs: the property, the numbers that strategy runs on, its
+// return, what happens if things go worse, the rehab scope and the comps. No max offers, other strategies, internal
+// verdicts or notes (the CSV export keeps everything). Pure; src/ui/components/DealReport.jsx lays it out.
+import { strategyLabel, houseOf, STRATEGIES } from './schema.js'
 import { CONDITIONS } from './rehab.js'
+import { usd } from './fmt.js'
 
 const COND = Object.fromEntries(CONDITIONS)
+const RENTAL = (id) => id === 'brrrr' || id === 'hold'
+// The one number each strategy is judged by, for the band at the top.
+const HEADLINE = {
+  brrrr: (n) => ({ label: 'Monthly cash flow', value: `${usd(n.cashFlow)}/mo`, sub: n.cashLeft <= 0 ? 'All cash back at refinance' : `${usd(n.cashLeft)} left in the deal` }),
+  hold: (n) => ({ label: 'Monthly cash flow', value: `${usd(n.cashFlow)}/mo`, sub: n.coc != null ? `${n.coc.toFixed(1)}% cash-on-cash` : '' }),
+  flip: (n) => ({ label: 'Projected profit', value: usd(n.profit), sub: n.roi != null ? `${Math.round(n.roi)}% return on cash in ${n.months} months` : '' }),
+  wholesale: (n) => ({ label: 'Assignment fee', value: usd(n.fee), sub: `Cash buyer pays ${usd(n.buyerPays)}` }),
+}
 
-export function reportData(deal, a, { scope = null, now = new Date() } = {}) {
+export function reportData(deal, a, { scope = null, strategy = deal.strategy, now = new Date() } = {}) {
+  const id = STRATEGIES.some((s) => s.id === strategy) ? strategy : a.best
+  const s = a.strategies.find((x) => x.id === id)
   const [street, ...rest] = String(deal.address || 'Untitled property').split(',').map((x) => x.trim())
   const house = houseOf(deal)
   const facts = [
     house.beds != null && `${house.beds} bed`, house.baths != null && `${house.baths} bath`,
     house.sqft != null && `${Number(house.sqft).toLocaleString('en-US')} sq ft`, house.yearBuilt && `Built ${house.yearBuilt}`,
   ].filter(Boolean)
-  const plan = deal.strategy || a.focus || a.best
-  const planS = a.strategies.find((s) => s.id === plan)
-  const best = a.strategies.find((s) => s.id === a.best)
-  const price = a.p.purchase ?? deal.asking ?? null
-
+  const p = a.p
+  const early = deal.stage === 'lead' || deal.stage === 'analyzing'
   const figures = [
-    { label: deal.stage === 'lead' || deal.stage === 'analyzing' ? 'Asking price' : 'Purchase price', value: price, unit: '$' },
-    { label: 'Rehab budget', value: a.p.rehab ?? null, unit: '$' },
-    { label: 'After-repair value', value: a.p.arv ?? null, unit: '$' },
-    { label: 'Market rent', value: a.p.rent ?? null, unit: '$/mo' },
-  ].filter((f) => f.value != null)
+    { label: id === 'wholesale' ? 'Contract price' : early ? 'Asking price' : 'Purchase price', value: p.purchase ?? deal.asking ?? null },
+    { label: 'Rehab budget', value: p.rehab ?? null },
+    id !== 'hold' && { label: 'After-repair value', value: p.arv ?? null },
+    RENTAL(id) && { label: 'Market rent', value: p.rent ?? null, unit: '/mo' },
+  ].filter((f) => f && f.value != null).map((f) => ({ label: f.label, value: f.unit === '/mo' ? `${usd(f.value)}/mo` : usd(f.value) }))
 
-  const strategies = STRATEGIES.map(({ id, label }) => {
-    const s = a.strategies.find((x) => x.id === id)
-    return {
-      id, label, plan: id === plan, best: id === a.best,
-      ready: !!s?.ready,
-      maxOffer: s?.ready ? s.maxOffer : null,
-      result: s?.at?.headline || (s?.ready ? (s.maxOffer == null ? 'No price meets the targets' : '') : 'Needs more numbers'),
-      meets: s?.at ? !!s.at.pass : null,
-    }
-  })
-
-  const metrics = (planS?.at?.metrics || []).slice(0, 8).map(([label, value]) => ({ label, value }))
+  const ready = !!s?.at
+  const metrics = ready ? s.at.metrics.map(([label, value]) => ({ label, value })) : []
+  const stress = ready && a.focus === id ? a.stress.map((t) => ({ label: t.label, value: t.unit === '/mo' ? `${usd(t.value)}/mo` : usd(t.value), holds: t.pass })) : []
 
   const lines = (scope?.lines || []).filter((l) => l.amount > 0).map((l) => ({ label: l.label, condition: COND[l.condition] || '', amount: l.amount }))
   const rehab = lines.length ? { lines, subtotal: scope.subtotal, contingency: scope.contingency, total: scope.total } : null
 
-  // Fewer comps beside a rehab scope, so the report stays on one page.
-  const comps = (deal.lookup?.value?.comps || []).filter((c) => c?.price).slice(0, lines.length ? 4 : 6).map((c) => ({
+  // Sold comps back a flip, a refinance or a cash buyer; rent comps back a buy & hold.
+  const rentComps = id === 'hold'
+  const src = rentComps ? deal.lookup?.rent : deal.lookup?.value
+  const comps = (src?.comps || []).filter((c) => c?.price).slice(0, lines.length ? 4 : 6).map((c) => ({
     address: String(c.address || '').split(',')[0], price: c.price,
     bedBath: [c.beds, c.baths].every((x) => x != null) ? `${c.beds} / ${c.baths}` : '',
-    sqft: c.sqft || null, perSqft: c.sqft ? Math.round(c.price / c.sqft) : null,
+    sqft: c.sqft || null, perSqft: c.sqft && !rentComps ? Math.round(c.price / c.sqft) : null,
     distance: c.distance != null ? `${Number(c.distance).toFixed(1)} mi` : '', date: c.date || null,
   }))
+  const range = src?.low != null && src?.high != null ? `${rentComps ? 'Rent' : 'Value'} range ${usd(src.low)} – ${usd(src.high)}${rentComps ? '/mo' : ''}` : null
 
   return {
+    strategy: { id, label: strategyLabel(id), long: STRATEGIES.find((x) => x.id === id)?.long || '' },
     street, place: rest.join(', '), facts,
     date: now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
-    figures,
-    plan: planS ? { label: strategyLabel(plan), maxOffer: planS.maxOffer, headline: planS.at?.headline || null, chosen: !!deal.strategy } : null,
-    best: best ? { label: best.label, maxOffer: best.maxOffer } : null,
-    strategies, metrics, rehab, comps,
-    valueRange: deal.lookup?.value?.low != null && deal.lookup?.value?.high != null ? [deal.lookup.value.low, deal.lookup.value.high] : null,
-    fileName: `${street.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'deal'}-deal-summary`,
+    figures, ready,
+    headline: ready ? s.at.headline : `Needs ${(s?.missing || ['more numbers']).join(' and ')} to run the numbers.`,
+    result: ready ? HEADLINE[id](s.at.n) : null,
+    metrics, stress, rehab,
+    comps: { kind: rentComps ? 'rent' : 'sale', list: comps, range },
+    fileName: `${street.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'deal'}-${id}-summary`,
   }
 }

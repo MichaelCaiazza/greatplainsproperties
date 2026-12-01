@@ -451,18 +451,26 @@ test('a spoken lead fills the add bar; a scanned list parses safely', () => {
 
 // ---- Deal report ----
 import { reportData } from '../src/model/report.js'
-test('the deal report carries the property, figures, the plan, all four strategies and the comps; no internal notes', () => {
+test('the deal report covers only the selected strategy; no max offers, other strategies or notes', () => {
   const s = normalizeSettings({})
   const d = normalizeDeal({ address: '1427 N Sample Ave, Wichita, KS 67203', asking: 79000, strategy: 'flip', stage: 'contract', notes: 'Seller is desperate',
     facts: { beds: 3, baths: 1.5, sqft: 1210, yearBuilt: 1956 }, inputs: { arv: 170000, rent: 1450, rehab: 30000 },
-    lookup: { value: { estimate: 170000, low: 150000, high: 190000, comps: [{ address: '1418 N Sample Ave, Wichita, KS', price: 176000, beds: 3, baths: 1.5, sqft: 1210, distance: 0.31, date: '2026-09-18' }] } } })
-  const r = reportData(d, analyze(d, s), { now: new Date('2026-12-01T12:00:00') })
-  assert.equal(r.street, '1427 N Sample Ave'); assert.equal(r.place, 'Wichita, KS 67203')
+    lookup: { value: { estimate: 170000, low: 150000, high: 190000, comps: [{ address: '1418 N Sample Ave, Wichita, KS', price: 176000, beds: 3, baths: 1.5, sqft: 1210, distance: 0.31, date: '2026-09-18' }] },
+      rent: { estimate: 1450, low: 1300, high: 1600, comps: [{ address: '1440 N Sample Ave, Wichita, KS', price: 1500, beds: 3, baths: 1, sqft: 1180, distance: 0.22 }] } } })
+  const a = analyze(d, s)
+  const r = reportData(d, a, { now: new Date('2026-12-01T12:00:00') })
+  assert.equal(r.strategy.id, 'flip'); assert.equal(r.street, '1427 N Sample Ave'); assert.equal(r.place, 'Wichita, KS 67203')
   assert.deepEqual(r.facts, ['3 bed', '1.5 bath', '1,210 sq ft', 'Built 1956'])
-  assert.equal(r.figures[0].label, 'Purchase price'); assert.equal(r.figures.length, 4)
-  assert.equal(r.plan.label, 'Flip'); assert.ok(r.plan.chosen)
-  assert.equal(r.strategies.length, 4); assert.ok(r.strategies.find((x) => x.id === 'flip').plan)
-  assert.equal(r.comps[0].perSqft, 145); assert.equal(r.comps[0].distance, '0.3 mi')
-  assert.equal(r.date, 'December 1, 2026'); assert.equal(r.fileName, '1427-n-sample-ave-deal-summary')
-  assert.ok(!JSON.stringify(r).includes('desperate'))
+  assert.deepEqual(r.figures.map((f) => f.label), ['Purchase price', 'Rehab budget', 'After-repair value'])
+  assert.equal(r.result.label, 'Projected profit'); assert.ok(r.metrics.some((m) => m.label === 'Profit'))
+  assert.ok(r.stress.length > 1, 'the flip stress test')
+  assert.equal(r.comps.kind, 'sale'); assert.equal(r.comps.list[0].perSqft, 145)
+  assert.equal(r.fileName, '1427-n-sample-ave-flip-summary')
+  const text = JSON.stringify(r)
+  assert.ok(!/desperate|BRRRR|Wholesale|maxOffer|[Mm]ax offer/.test(text), 'nothing about other strategies, max offers or notes')
+  // Buy & hold: rent, cash flow and rental comps instead.
+  const h = { ...d, strategy: 'hold' }
+  const rh = reportData(h, analyze(h, s))
+  assert.deepEqual(rh.figures.map((f) => f.label), ['Purchase price', 'Rehab budget', 'Market rent'])
+  assert.equal(rh.result.label, 'Monthly cash flow'); assert.equal(rh.comps.kind, 'rent'); assert.equal(rh.comps.list[0].price, 1500)
 })
