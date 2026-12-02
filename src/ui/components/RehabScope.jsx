@@ -116,6 +116,7 @@ export default function RehabScope({ deal, a }) {
                 </td>
               </tr>
             ))}
+            {notListed.length > 0 && <tr className="scope-add-row"><td colSpan={3}><Select className="scope-add" ariaLabel="Add an item" value="" onChange={(k) => k && pick(k, { condition: 'replace' })} options={[{ value: '', label: 'Add an item', menuLabel: 'Add an item' }, ...notListed.map((x) => ({ value: x.key, label: x.label }))]} /></td></tr>}
           </tbody>
           <tfoot>
             <tr><td colSpan={2}>Subtotal</td><td className="num">{usd(scope.subtotal)}</td></tr>
@@ -125,13 +126,14 @@ export default function RehabScope({ deal, a }) {
         </table>
       )}
       {scope.missingSize && <p className="note bad">Square footage is missing, so per-sq-ft items can’t be priced. Run a property lookup, or type the cost in.</p>}
-      <div className="scope-foot">
-        {notListed.length > 0 && <Select className="scope-add" ariaLabel="Add an item" value="" onChange={(k) => k && pick(k, { condition: 'replace' })} options={[{ value: '', label: 'Add an item', menuLabel: 'Add an item' }, ...notListed.map((x) => ({ value: x.key, label: x.label }))]} />}
+      {scope.lines.length === 0 && notListed.length > 0 && <div className="scope-add-alone"><Select className="scope-add" ariaLabel="Add an item" value="" onChange={(k) => k && pick(k, { condition: 'replace' })} options={[{ value: '', label: 'Add an item', menuLabel: 'Add an item' }, ...notListed.map((x) => ({ value: x.key, label: x.label }))]} /></div>}
+      {(scope.total > 0 || scope.lines.some((l) => l.condition !== 'good')) && <div className="scope-acts">
         {scope.total > 0 && (inUse
-          ? <Chip tone="good">In use as the rehab budget</Chip>
-          : <button type="button" className="btn primary sm" onClick={() => { dispatch({ type: 'deal/input', id: deal.id, key: 'rehab', value: scope.total }); notify(`Rehab budget set to ${usd(scope.total)}`) }}>Use {usd(scope.total)} as the rehab budget</button>)}
-        {scope.lines.some((l) => l.condition !== 'good') && <button type="button" className="btn sm" title="A document for contractors to bid on. Print it or save it as a PDF." onClick={() => setSow('dialog')}><Icon name="file" size={15} />Scope of work</button>}
-      </div>
+          ? <span className="scope-inuse"><Icon name="check" size={16} />{usd(scope.total)} is the rehab budget</span>
+          : <button type="button" className="btn primary" onClick={() => { dispatch({ type: 'deal/input', id: deal.id, key: 'rehab', value: scope.total }); notify(`Rehab budget set to ${usd(scope.total)}`) }}>Use {usd(scope.total)} as the rehab budget</button>)}
+        <span className="flow-gap" />
+        {scope.lines.some((l) => l.condition !== 'good') && <button type="button" className="btn ghost" title="A document for contractors to bid on. Print it or save it as a PDF." onClick={() => setSow('dialog')}><Icon name="file" size={16} />Scope of work</button>}
+      </div>}
       {sow === 'dialog' && <SowDialog deal={deal} scope={scope} dispatch={dispatch} onClose={() => setSow((x) => (x === 'dialog' ? null : x))} onPrint={() => setSow('print')} />}
       {sow === 'print' && <ScopeOfWork deal={deal} scope={scope} contact={state.settings.contact} hosted={hosted} onDone={() => setSow(null)} />}
 
