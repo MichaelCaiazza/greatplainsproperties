@@ -68,36 +68,12 @@ export default function Deal({ id }) {
 
       <StageFlow deal={deal} a={a} dispatch={dispatch} />
 
-      <section className={`verdict-band ${focusVerdict}`}>
-        <div className="vb-main">
-          <div className="vb-h"><VerdictChip verdict={focusVerdict} />{chosen && <span className="vb-strat">{chosen.label}</span>}</div>
-          <p>{chosen ? (chosen.at ? chosen.at.headline : `Needs ${chosen.missing.join(' and ')} to run as ${chosen.label}.`) : a.summary}</p>
-        </div>
-        <div className="vb-nums">
-          <div><span className="k">{a.from.purchase === 'asking' ? 'Asking' : 'Price'}</span><span className="v">{usd(a.p.purchase)}</span></div>
-          <div><span className="k">{chosen ? `Max offer · ${chosen.label}` : 'Best max offer'}</span><span className="v copper">{chosen ? usd(chosen.maxOffer) : a.best ? usd(a.strategies.find((s) => s.id === a.best).maxOffer) : '—'}</span></div>
-        </div>
-      </section>
-      {box.length > 0 && <div className="box-checks">{box.map((c) => <Chip key={c.text} tone={c.ok ? 'good' : 'warn'}>{c.text}</Chip>)}</div>}
-      {a.warnings.length > 0 && <ul className="warnings">{a.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
-
-      {chosen
-        ? <StrategyFocus s={chosen} a={a} canSwitch={early} onSwitch={(id) => upd({ strategy: id })} />
-        : <div className="strategies">
-          {a.strategies.map((s) => <StrategyCard key={s.id} s={s} best={a.best === s.id} chosen={false} price={a.p.purchase} onChoose={() => upd({ strategy: s.id })} />)}
-        </div>}
+      <Analysis deal={deal} a={a} chosen={chosen} verdict={focusVerdict} box={box} early={early} onStrategy={(id) => upd({ strategy: id })} />
 
       <div className="deal-cols">
         <div className="deal-col">
           <Numbers deal={deal} a={a} dispatch={dispatch} />
           {deal.stage !== 'killed' && <RehabScope deal={deal} a={a} />}
-          {a.stress.length > 0 && (
-            <Panel title={`Stress test · ${strategyLabel(a.focus)}`} tip="One thing going wrong at a time, then all at once.">
-              <table className="table">
-                <tbody>{a.stress.map((t) => <tr key={t.label} className={t.label.startsWith('All') ? 'total' : ''}><td>{t.label}</td><td className="num">{t.text}</td><td className="num"><Chip tone={t.pass ? 'good' : 'bad'}>{t.pass ? 'Holds' : 'Misses'}</Chip></td></tr>)}</tbody>
-              </table>
-            </Panel>
-          )}
           {owned && deal.strategy && <Actuals deal={deal} dispatch={dispatch} />}
         </div>
         <div className="deal-col">
@@ -185,37 +161,85 @@ function TitleInput({ value, onChange }) {
     onChange={(e) => onChange(e.target.value.replace(/\n/g, ' '))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
 }
 
-// The deal analyzed as one strategy: switch between the four along the top, its max offer and targets, every number.
-function StrategyFocus({ s, a, canSwitch, onSwitch }) {
+// Everything the engine says about the deal, in one card: pick the strategy along the top (or all four), the
+// verdict and the two numbers that matter, the warnings, the strategy's max offer, targets and every number, and
+// what happens if things go worse.
+function Analysis({ deal, a, chosen, verdict, box, early, onStrategy }) {
+  const focus = chosen || null
+  const stressFor = chosen ? chosen.id : a.focus
+  const stress = stressFor === a.focus ? a.stress : []
+  const brrrr = stressFor === 'brrrr'
+  const showLeft = brrrr && stress.some((t) => t.n?.cashLeft > 0.5)
   return (
-    <section className="focus">
-      <div className="focus-top">
-        {canSwitch
+    <section className={`analysis v-${verdict}`}>
+      <div className="an-top">
+        {early || !chosen
           ? <div className="focus-switch" role="radiogroup" aria-label="Strategy">
+            <button type="button" role="radio" aria-checked={!chosen} className={!chosen ? 'on' : ''} onClick={() => chosen && onStrategy(null)} disabled={!early && !!chosen}>
+              <span>All four</span><small>Compare</small>
+            </button>
             {a.strategies.map((x) => (
-              <button key={x.id} type="button" role="radio" aria-checked={x.id === s.id} className={x.id === s.id ? 'on' : ''} onClick={() => x.id !== s.id && onSwitch(x.id)}>
+              <button key={x.id} type="button" role="radio" aria-checked={chosen?.id === x.id} className={chosen?.id === x.id ? 'on' : ''} onClick={() => chosen?.id !== x.id && onStrategy(x.id)}>
                 <span>{x.label}{a.best === x.id && <i className="best-dot" title="Highest max offer" />}</span>
                 <small>{x.ready ? (x.maxOffer != null ? usd(x.maxOffer, { k: true }) : 'None') : '—'}</small>
               </button>
             ))}
           </div>
-          : <h3 className="focus-name">{s.label}</h3>}
-        {canSwitch && <button type="button" className="linkish" onClick={() => onSwitch(null)}>Compare all four</button>}
+          : <h3 className="focus-name">Analysis · {chosen.label}</h3>}
       </div>
-      {!s.ready
-        ? <p className="dim">Needs {s.missing.join(' and ')} to run as {s.label}. Add {s.missing.length > 1 ? 'them' : 'it'} under Numbers.</p>
-        : <div className="focus-body">
-          <div className="focus-left">
-            <div className="strat-offer">
-              <span className="k">Max offer</span>
-              <span className="v">{s.maxOffer != null ? usd(s.maxOffer) : 'None'}</span>
-              {s.room != null && <span className={`room ${s.room >= 0 ? 'good' : 'bad'}`}>{s.room >= 0 ? `${usd(s.room)} under the price` : `${usd(-s.room)} over the price`}</span>}
-              {s.maxOffer == null && s.blocker && <span className="room bad">No price meets: {s.blocker}</span>}
+
+      <div className="an-verdict">
+        <div className="vb-main">
+          <div className="vb-h"><VerdictChip verdict={verdict} />{chosen && <span className="vb-strat">{chosen.label}</span>}</div>
+          <p>{chosen ? (chosen.at ? chosen.at.headline : `Needs ${chosen.missing.join(' and ')} to run as ${chosen.label}.`) : a.summary}</p>
+        </div>
+        <div className="vb-nums">
+          <div><span className="k">{a.from.purchase === 'asking' ? 'Asking' : 'Price'}</span><span className="v">{usd(a.p.purchase)}</span></div>
+          <div><span className="k">{chosen ? 'Max offer' : 'Best max offer'}</span><span className="v copper">{chosen ? (chosen.maxOffer != null ? usd(chosen.maxOffer) : 'None') : a.best ? usd(a.strategies.find((s) => s.id === a.best).maxOffer) : '—'}</span></div>
+        </div>
+      </div>
+
+      {(box.length > 0 || a.warnings.length > 0) && (
+        <div className="an-flags">
+          {box.length > 0 && <div className="box-checks">{box.map((c) => <Chip key={c.text} tone={c.ok ? 'good' : 'warn'}>{c.text}</Chip>)}</div>}
+          {a.warnings.map((w) => <p key={w} className="an-warn"><Icon name="alert" size={15} />{w}</p>)}
+        </div>
+      )}
+
+      {focus
+        ? (!focus.ready
+          ? <p className="dim">Add {focus.missing.join(' and ')} under Numbers to run it as {focus.label}.</p>
+          : <div className="focus-body">
+            <div className="focus-left">
+              <div className="strat-offer">
+                <span className="k">Against your targets</span>
+                {focus.room != null && <span className={`room ${focus.room >= 0 ? 'good' : 'bad'}`}>Max offer is {focus.room >= 0 ? `${usd(focus.room)} under the price` : `${usd(-focus.room)} over the price`}</span>}
+                {focus.maxOffer == null && focus.blocker && <span className="room bad">No price meets: {focus.blocker}</span>}
+              </div>
+              {focus.at && <ul className="checks">{focus.at.checks.map((c) => <li key={c.label} className={c.ok ? 'ok' : 'no'}><Icon name={c.ok ? 'check' : 'x'} size={14} /><span>{c.text}</span></li>)}</ul>}
             </div>
-            {s.at && <ul className="checks">{s.at.checks.map((c) => <li key={c.label} className={c.ok ? 'ok' : 'no'}><Icon name={c.ok ? 'check' : 'x'} size={14} /><span>{c.text}</span></li>)}</ul>}
-          </div>
-          {s.at && <dl className="metrics focus-metrics">{s.at.metrics.map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</dl>}
+            {focus.at && <dl className="metrics focus-metrics">{focus.at.metrics.map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</dl>}
+          </div>)
+        : <div className="strategies">
+          {a.strategies.map((s) => <StrategyCard key={s.id} s={s} best={a.best === s.id} chosen={false} price={a.p.purchase} onChoose={() => onStrategy(s.id)} />)}
         </div>}
+
+      {stress.length > 0 && (
+        <div className="an-stress">
+          <h4>If things go worse{!chosen ? ` · ${strategyLabel(stressFor)}` : ''}<Tip text="One thing going wrong at a time, then all at once. Holds: still meets your targets." /></h4>
+          <table className="table">
+            {brrrr && <thead><tr><th /><th className="num">Cash flow</th>{showLeft && <th className="num">Cash left in</th>}<th /></tr></thead>}
+            <tbody>{stress.map((t) => (
+              <tr key={t.label} className={t.label.startsWith('All') ? 'total' : ''}>
+                <td>{t.label}</td>
+                <td className="num">{brrrr ? `${usd(t.n.cashFlow)}/mo` : t.text}</td>
+                {showLeft && <td className="num">{t.n.cashLeft > 0.5 ? usd(t.n.cashLeft) : '—'}</td>}
+                <td className="num"><Chip tone={t.pass ? 'good' : 'bad'}>{t.pass ? 'Holds' : 'Misses'}</Chip></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
     </section>
   )
 }
@@ -253,7 +277,7 @@ function StrategyCard({ s, best, chosen, price, onChoose }) {
       </div>
       {s.at && <ul className="checks">{s.at.checks.map((c) => <li key={c.label} className={c.ok ? 'ok' : 'no'}><Icon name={c.ok ? 'check' : 'x'} size={14} /><span>{c.text}</span></li>)}</ul>}
       <div className="strat-acts">
-        <button type="button" className={`btn sm ${chosen ? 'chosen' : ''}`} aria-pressed={chosen} onClick={onChoose}>{chosen ? <><Icon name="check" size={14} />Selected strategy</> : 'Select strategy'}</button>
+        <button type="button" className="btn sm" title={`Analyze this deal as ${s.label}`} onClick={onChoose}>Analyze</button>
         {s.at && <button type="button" className="btn ghost sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide details' : 'Details'}</button>}
       </div>
       {open && s.at && <p className="strat-line">{s.at.headline}</p>}

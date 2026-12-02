@@ -1035,3 +1035,23 @@ kbd { font: 600 11.5px var(--font); color: var(--text-2); background: var(--soft
 .qlink-edit:hover { background: var(--soft-2); color: var(--text); }
 @media (max-width: 600px) { .qlink-edit { width: 32px; height: 32px; } }
 .dialog-body > p + .field, .dialog-body > p + .step-fields { margin-top: 8px; }
+
+/* The Analysis card: strategy, verdict, warnings, breakdown and stress test together */
+.analysis { background: var(--soft); border-radius: var(--r3); padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 16px; }
+.an-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.focus-switch button:disabled { opacity: .45; cursor: default; }
+.an-verdict { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 16px 18px; border-radius: var(--r2); background: var(--soft-2); }
+.an-verdict .vb-main p { margin: 6px 0 0; font-size: 16px; line-height: 1.45; color: var(--text); }
+.an-flags { display: flex; flex-direction: column; gap: 8px; }
+.an-flags .box-checks { margin: 0; }
+.an-warn { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; line-height: 1.45; color: var(--text); }
+.an-warn .icon { flex: none; margin-top: 2px; color: var(--warn); }
+.analysis .strategies { margin: 0; }
+.analysis .strategies .strat { background: var(--bg); }
+.an-stress { border-top: 1px solid var(--rule); padding-top: 14px; }
+.an-stress h4 { margin: 0 0 6px; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--text-2); }
+.an-stress .table th { font-size: 11px; font-weight: 500; color: var(--text-3); text-align: right; padding-bottom: 4px; }
+@media (max-width: 760px) {
+  .an-verdict { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px; }
+  .analysis { padding: 14px; }
+}

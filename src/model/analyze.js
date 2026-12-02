@@ -79,7 +79,7 @@ function brrrr(p) {
   ]
   return {
     pass: checks.every((c) => c.ok), checks,
-    headline: `${usd(cashFlow)}/mo cash flow, ${cashLeft <= 0.5 ? 'all your cash back out' : `${usd(cashLeft)} left in the deal`}.`,
+    headline: `${usd(cashFlow)}/mo cash flow after the refinance, ${cashLeft <= 0.5 ? `which returns all ${usd(cashIn)} you put in` : `with ${usd(cashLeft)} of your cash left in the deal`}.`,
     key: { label: 'Cash flow', value: cashFlow, unit: '/mo' },
     metrics: [
       ['Cash in before refinance', usd(cashIn)], ['Refinance loan', `${usd(refiLoan)} · ${Math.round((refiLoan / p.arv) * 100)}% of ARV`], ['Cash back at refinance', usd(cashOut)],
@@ -225,7 +225,7 @@ export function warningsFor(deal, r) {
   const v = lk.value
   if (from.arv === 'lookup' && v?.estimate && v.low && v.high && (v.high - v.low) / v.estimate > 0.5) out.push(`Wide value range: ${usd(v.low, { k: true })}–${usd(v.high, { k: true })}. Check the sale comps.`)
   const yb = lk.property?.yearBuilt
-  if (yb && yb < 1960 && p.arv && p.rehab < p.arv * 0.15) out.push(`Built ${yb}, rehab under 15% of ARV.`)
+  if (yb && yb < 1960 && p.arv && p.rehab < p.arv * 0.15) out.push(`Built ${yb}, but the rehab is only ${Math.round((p.rehab / p.arv) * 100)}% of ARV. Houses this old often need more: check the roof, wiring, plumbing and sewer line.`)
   if (p.purchase && p.arv && p.purchase + p.rehab > p.arv) out.push('Price plus rehab is over ARV.')
   if (p.purchase && p.rent && (p.rent / (p.purchase + p.rehab)) * 100 < 0.7) out.push('Rent is under 0.7% of price plus rehab.')
   return out

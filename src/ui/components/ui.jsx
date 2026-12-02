@@ -12,6 +12,7 @@ const P = {
   refresh: <><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></>,
   pin: <><path d="M9 3h6" /><path d="M10 3v5.5L7 12v1.5h10V12l-3-3.5V3" /><path d="M12 13.5V21" /></>,
   back: <path d="M15 5l-7 7 7 7" />,
+  alert: <><path d="M12 4.5 3.5 19h17z" /><path d="M12 10v4" /><path d="M12 16.6v.4" /></>,
   folder: <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l1.8 2H19a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" />,
   edit: <><path d="M14.5 5.5l4 4" /><path d="M4.5 19.5l1-4 10-10a2.1 2.1 0 0 1 3 3l-10 10z" /></>,
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0" /><path d="M12 17.5V21" /></>,
