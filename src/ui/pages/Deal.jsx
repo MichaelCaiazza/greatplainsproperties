@@ -27,10 +27,26 @@ export default function Deal({ id }) {
   const deal = state.deals.find((d) => d.id === id)
   const a = useAnalysis(deal)
   const [printing, setPrinting] = useState(false)
+  // Notes go at the bottom of whichever column is shorter and stretch to fill it, so the two columns end level.
+  const colsRef = useRef(null)
+  const [notesSide, setNotesSide] = useState('left')
+  useLayoutEffect(() => {
+    const el = colsRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      const h = [...el.children].map((col) => [...col.children].filter((c) => !c.classList.contains('notes-panel')).reduce((t, c) => t + c.getBoundingClientRect().height + 16, 0))
+      if (h.length === 2) setNotesSide((side) => (Math.abs(h[0] - h[1]) < 24 ? side : h[0] <= h[1] ? 'left' : 'right'))
+    }
+    const ro = new ResizeObserver(measure)
+    for (const col of el.children) for (const c of col.children) if (!c.classList.contains('notes-panel')) ro.observe(c)
+    measure()
+    return () => ro.disconnect()
+  })
   const [picking, setPicking] = useState(false)
   const [fin, setFin] = useState(null) // null · 'pick' · 'dialog' · { requests }
   const sync = useSync()
   if (!deal) return <div className="page"><div className="empty"><p>Deal not found.</p><button type="button" className="btn" onClick={() => go('deals')}>Go to the pipeline</button></div></div>
+  const notes = <Panel title="Notes" className="notes-panel"><TextField multiline rows={5} value={deal.notes} onChange={(v) => upd({ notes: v })} placeholder="Walkthrough notes, seller details, anything worth keeping" /></Panel>
   const box = buyBoxChecks(deal, a.p, state.settings.buyBox)
   const upd = (patch) => dispatch({ type: 'deal/update', id, patch })
   const roadIndex = stagesFor(deal.strategy).indexOf(deal.stage)
@@ -70,20 +86,21 @@ export default function Deal({ id }) {
 
       <Analysis deal={deal} a={a} chosen={chosen} verdict={focusVerdict} box={box} early={early} onStrategy={(id) => upd({ strategy: id })} />
 
-      <div className="deal-cols">
+      <div className="deal-cols" ref={colsRef}>
         <div className="deal-col">
           <Numbers deal={deal} a={a} dispatch={dispatch} />
           {deal.stage !== 'killed' && <RehabScope deal={deal} a={a} />}
           {owned && deal.strategy && <Actuals deal={deal} dispatch={dispatch} />}
+          {notesSide === 'left' && notes}
         </div>
         <div className="deal-col">
           <AiRead deal={deal} a={a} upd={upd} auto={state.settings.smart.autoRead && deal.stage !== 'lead' && deal.stage !== 'killed'} />
           {deal.stage !== 'killed' && !STAGE_DEFS[deal.stage].done && <OfferDraft deal={deal} a={a} />}
           <Lookup deal={deal} />
-          <Panel title="Notes"><TextField multiline rows={5} value={deal.notes} onChange={(v) => upd({ notes: v })}  /></Panel>
           <Panel title="History">
             <ol className="history">{[...deal.stageHistory].reverse().map((h, i) => <li key={i}><span>{stageLabel(h.stage)}</span><span className="dim">{shortDate(h.at)}</span></li>)}</ol>
           </Panel>
+          {notesSide === 'right' && notes}
         </div>
       </div>
       {fin === 'pick' && <ReportStrategy a={a} financing onClose={() => setFin(null)} onPick={(id) => { upd({ strategy: id }); setFin('dialog') }} />}

@@ -1,9 +1,10 @@
 // The version lives here and only here. Every push to main bumps it: npm run bump -- "what changed" (tools/bump.mjs),
 // which also stamps package.json and the service worker (tools/stamp.mjs).
-export const VERSION = '0.9.1'
+export const VERSION = '0.9.2'
 
 // [version, 'YYYY-MM-DD', one sentence], newest first.
 export const CHANGELOG = [
+  ['0.9.2', '2026-12-02', 'Deal page columns end level: Notes moves to the shorter column and grows to fill it.'],
   ['0.9.1', '2026-12-02', 'One Analysis card on a deal: strategy picker, verdict, warnings, the strategy’s numbers and the stress test together, with clearer wording.'],
   ['0.9.0', '2026-12-01', 'Insurance now defaults to Kansas average premiums for the dwelling coverage (50 a year plus 1.10 per ,000 of ARV) instead of 0.6% of ARV.'],
   ['0.8.5', '2026-12-01', 'Drive folder button on each property: paste a folder link once and it opens that property’s documents.'],

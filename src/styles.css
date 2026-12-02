@@ -1055,3 +1055,12 @@ kbd { font: 600 11.5px var(--font); color: var(--text-2); background: var(--soft
   .an-verdict { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px; }
   .analysis { padding: 14px; }
 }
+
+/* Deal page: both columns end level. The last card in each stretches to the bottom; on the left that's Notes,
+   whose text box takes the extra height. */
+.deal-cols { align-items: stretch; }
+.deal-col > .notes-panel { flex: 1 1 auto; }
+.notes-panel { display: flex; flex-direction: column; }
+.notes-panel .field { flex: 1; display: flex; flex-direction: column; }
+.notes-panel textarea { flex: 1; min-height: 140px; resize: none; }
+@media (max-width: 1060px) { .deal-col > .notes-panel { flex: none; } .notes-panel textarea { flex: none; } }
