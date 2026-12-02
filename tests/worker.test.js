@@ -240,20 +240,20 @@ test('capture: a spoken lead is transcribed; a photographed list comes back as p
   assert.ok(seen.includes('@cf/openai/whisper-large-v3-turbo'))
 })
 
-import { handlePlaces, redfinFromAutocomplete } from '../worker/places.js'
-test('places: coordinates from OpenStreetMap, the Redfin page from its autocomplete', async () => {
+import { handlePlaces, realtorFromSuggest } from '../worker/places.js'
+test('places: coordinates from OpenStreetMap, the Realtor.com page from its address suggestions', async () => {
   const seen = []
   const fake = async (url, init) => {
     seen.push([url, init?.headers?.['user-agent']])
     if (url.includes('nominatim')) return new Response(JSON.stringify([{ lat: '37.6911', lon: '-96.7817' }]))
-    return new Response('{}&&' + JSON.stringify({ payload: { exactMatch: { url: '/KS/Leon/107-N-Olive-St-67074/home/98765' } } }))
+    return new Response(JSON.stringify({ autocomplete: [{ area_type: 'address', mpr_id: '8480552848', line: '107 N Olive St', city: 'Leon' }] }))
   }
   const r = await handlePlaces(null, new URL('https://x/api/places?address=107%20N%20Olive%20St%2C%20Leon%2C%20KS'), fake)
-  assert.deepEqual(await r.json(), { lat: 37.6911, lng: -96.7817, redfin: 'https://www.redfin.com/KS/Leon/107-N-Olive-St-67074/home/98765' })
+  assert.deepEqual(await r.json(), { lat: 37.6911, lng: -96.7817, realtor: 'https://www.realtor.com/realestateandhomes-detail/M8480552848' })
   assert.ok(seen.every(([, ua]) => /GreatPlainsProperties/.test(ua)), 'identifies itself')
-  assert.equal(redfinFromAutocomplete('{}&&{"payload":{"sections":[{"rows":[{"url":"/city/123/KS/Leon"}]}]}}'), null, 'a city is not a home page')
-  assert.equal(redfinFromAutocomplete('not json'), null)
+  assert.equal(realtorFromSuggest({ autocomplete: [{ area_type: 'address', mpr_id: '123456789', line: '109 N Olive St' }] }, '107 N Olive St'), null, 'a different house number is not this house')
+  assert.equal(realtorFromSuggest({ autocomplete: [{ area_type: 'city', mpr_id: '123456789' }] }, '107 N Olive St'), null)
   const none = await handlePlaces(null, new URL('https://x/api/places?address=nowhere'), async () => new Response('[]'))
-  assert.deepEqual(await none.json(), { lat: null, lng: null, redfin: null })
+  assert.deepEqual(await none.json(), { lat: null, lng: null, realtor: null })
   assert.equal((await handlePlaces(null, new URL('https://x/api/places'))).status, 400)
 })

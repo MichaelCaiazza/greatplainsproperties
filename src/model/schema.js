@@ -178,8 +178,8 @@ function placeOf(p) {
   if (!obj(p)) return null
   const lat = numOrNull(p.lat), lng = numOrNull(p.lng)
   const ok = lat != null && lng != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
-  const redfin = typeof p.redfin === 'string' && /^https:\/\/www\.redfin\.com\//.test(p.redfin) ? p.redfin.slice(0, 500) : null
-  return { lat: ok ? lat : null, lng: ok ? lng : null, redfin, for: str(p.for, 300) } // for: the address it was found for
+  const site = (v, host) => (typeof v === 'string' && new RegExp(`^https://www\\.${host}/`).test(v) ? v.slice(0, 500) : null)
+  return { lat: ok ? lat : null, lng: ok ? lng : null, redfin: site(p.redfin, 'redfin\\.com'), realtor: site(p.realtor, 'realtor\\.com'), for: str(p.for, 300), checked: p.checked === true } // for: the address it was found for; checked: looked up for Realtor.com too
 }
 // A pasted folder link: https only, so nothing else can sneak into an href.
 function linkOf(v) {

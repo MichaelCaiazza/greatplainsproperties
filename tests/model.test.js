@@ -565,17 +565,18 @@ test('a property keeps an https folder link and nothing else', () => {
 
 // ---- Quick links ----
 import { splitAddress, needsPlace } from '../src/model/smart.js'
-test('quick links: Realtor.com from the address, Redfin and Street View from the found place', () => {
+test('quick links: Redfin and Realtor.com land on the property, Street View at its coordinates', () => {
   const a = '107 N Olive St, Leon, KS 67074'
   assert.deepEqual(splitAddress(a), { street: '107 N Olive St', city: 'Leon', state: 'KS', zip: '67074' })
-  assert.equal(LINK_URL.realtor(a), 'https://www.realtor.com/realestateandhomes-detail/107-N-Olive-St_Leon_KS_67074')
-  assert.equal(LINK_URL.realtor('9 Elm St, Park City, KS'), 'https://www.realtor.com/realestateandhomes-search/Park-City_KS')
+  // Redfin: DuckDuckGo's jump to the first site:redfin.com result (checked: lands on /home/114706501)
+  assert.equal(LINK_URL.redfin(a), 'https://duckduckgo.com/?q=%5Csite%3Aredfin.com%20107%20N%20Olive%20St%2C%20Leon%2C%20KS%2067074')
+  // Realtor.com: its own page once the Worker found the ID (checked: M8480552848), the jump until then
+  assert.equal(LINK_URL.realtor(a, { realtor: 'https://www.realtor.com/realestateandhomes-detail/M8480552848' }), 'https://www.realtor.com/realestateandhomes-detail/M8480552848')
+  assert.match(LINK_URL.realtor(a, null), /^https:\/\/duckduckgo\.com\/\?q=%5Csite%3Arealtor\.com/)
   assert.equal(LINK_URL.streetview(a, { lat: 37.69, lng: -96.78 }), 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=37.69,-96.78')
   assert.match(LINK_URL.streetview(a, {}), /maps\/search/)
-  assert.equal(LINK_URL.redfin(a, { redfin: 'https://www.redfin.com/KS/Leon/107-N-Olive-St-67074/home/123' }), 'https://www.redfin.com/KS/Leon/107-N-Olive-St-67074/home/123')
-  assert.match(LINK_URL.redfin(a, null), /google\.com\/search\?q=site%3Aredfin\.com/)
-  assert.equal(needsPlace('streetview', { lat: 1, lng: 2 }), false); assert.equal(needsPlace('redfin', {}), true); assert.equal(needsPlace('zillow', {}), false)
-  // Only a redfin.com link and real coordinates are kept on the deal.
-  assert.deepEqual(normalizeDeal({ place: { lat: 37.69, lng: -96.78, redfin: 'javascript:x', for: a } }).place, { lat: 37.69, lng: -96.78, redfin: null, for: a })
+  assert.equal(needsPlace('streetview', { lat: 1, lng: 2 }), false); assert.equal(needsPlace('realtor', {}), true); assert.equal(needsPlace('redfin', {}), false)
+  // Only that site's links and real coordinates are kept on the deal.
+  assert.deepEqual(normalizeDeal({ place: { lat: 37.69, lng: -96.78, redfin: 'javascript:x', realtor: 'https://evil.com/x', for: a } }).place, { lat: 37.69, lng: -96.78, redfin: null, realtor: null, for: a, checked: false })
   assert.equal(normalizeDeal({ place: { lat: 200, lng: 5 } }).place.lat, null)
 })

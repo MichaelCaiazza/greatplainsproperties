@@ -107,21 +107,18 @@ export function splitAddress(a) {
   const m = String(a || '').trim().match(/^(.+?),\s*([^,]+?),\s*([A-Za-z]{2})\.?(?:\s+(\d{5}))?(?:-\d{4})?(?:,\s*(?:USA|United States))?$/)
   return m ? { street: m[1].trim(), city: m[2].trim(), state: m[3].toUpperCase(), zip: m[4] || null } : null
 }
-const dash = (s) => String(s).trim().replace(/[#.,]/g, '').replace(/\s+/g, '-')
-// Where each quick link goes. place: { lat, lng, redfin } once known (worker/places.js), else a sensible fallback.
+// DuckDuckGo's "\\" jumps straight to the first result: with site: it lands on the property's own page on a site whose
+// pages are keyed by an ID we don't have (Redfin blocks its address search from apps).
+const jump = (site, a) => `https://duckduckgo.com/?q=${q(`\\site:${site} ${a}`)}`
+// Where each quick link goes. place: { lat, lng, realtor } once known (worker/places.js), else a sensible fallback.
 export const LINK_URL = {
   zillow: (a) => `https://www.zillow.com/homes/${q(a).replace(/%20/g, '-')}_rb/`,
-  redfin: (a, place) => place?.redfin || `https://www.google.com/search?q=${q(`site:redfin.com ${a}`)}`,
-  realtor: (a) => {
-    const p = splitAddress(a)
-    if (p?.zip) return `https://www.realtor.com/realestateandhomes-detail/${dash(p.street)}_${dash(p.city)}_${p.state}_${p.zip}`
-    if (p) return `https://www.realtor.com/realestateandhomes-search/${dash(p.city)}_${p.state}`
-    return `https://www.google.com/search?q=${q(`site:realtor.com ${a}`)}`
-  },
+  redfin: (a, place) => place?.redfin || jump('redfin.com', a),
+  realtor: (a, place) => place?.realtor || jump('realtor.com', a),
   maps: (a) => `https://www.google.com/maps/search/?api=1&query=${q(a)}`,
   streetview: (a, place) => (place?.lat != null && place?.lng != null
     ? `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${place.lat},${place.lng}`
     : `https://www.google.com/maps/search/?api=1&query=${q(a)}`),
 }
 // Which links still need the Worker to find the place first.
-export const needsPlace = (k, place) => (k === 'redfin' && !place?.redfin) || (k === 'streetview' && (place?.lat == null || place?.lng == null))
+export const needsPlace = (k, place) => (k === 'realtor' && !place?.realtor) || (k === 'streetview' && (place?.lat == null || place?.lng == null))

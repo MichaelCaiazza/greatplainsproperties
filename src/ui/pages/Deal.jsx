@@ -385,18 +385,18 @@ function QuickLinks({ deal, links, stale, onDrive, onPlace, hosted }) {
   // What's known about where the property is: a lookup's coordinates, or what the Worker found for this address.
   const saved = deal.place?.for === deal.address ? deal.place : null
   const lp = deal.lookup?.property
-  const place = { lat: saved?.lat ?? lp?.lat ?? null, lng: saved?.lng ?? lp?.lng ?? null, redfin: saved?.redfin ?? null }
-  // Redfin and Street View need the place found first: open the tab now (so it isn't blocked), then send it there.
+  const place = { lat: saved?.lat ?? lp?.lat ?? null, lng: saved?.lng ?? lp?.lng ?? null, redfin: saved?.redfin ?? null, realtor: saved?.realtor ?? null }
+  // Realtor.com and Street View need the place found first: open the tab now (so it isn't blocked), then send it there.
   const open = (k) => async (e) => {
-    if (!hosted || saved || !needsPlace(k, place)) return // already looked for this address: use what's known
+    if (!hosted || saved?.checked || !needsPlace(k, place)) return // already looked for this address: use what's known
     e.preventDefault()
     const w = window.open('about:blank', '_blank')
     if (w) w.opener = null // the opened site gets no handle back to this page
     let found = place
     try {
       const r = await getPlaces(deal.address)
-      found = { lat: place.lat ?? r.lat, lng: place.lng ?? r.lng, redfin: r.redfin }
-      onPlace({ ...found, for: deal.address })
+      found = { lat: place.lat ?? r.lat, lng: place.lng ?? r.lng, redfin: null, realtor: r.realtor }
+      onPlace({ ...found, for: deal.address, checked: true })
     } catch {}
     const url = LINK_URL[k](deal.address, found)
     if (w) w.location.href = url; else window.open(url, '_blank')
