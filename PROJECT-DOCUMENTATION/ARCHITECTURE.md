@@ -41,7 +41,9 @@ card. `src/model/report.js` picks what an outside reader sees, for the deal's se
 other strategies; the CSV keeps everything); `src/ui/components/DealReport.jsx` lays it out for
 print (letter, one page, always on white) and the browser's Save as PDF. The financing request is the same kind of
 sheet: `src/model/financing.js` (loan types, default amounts, LTC / LTV / DSCR) and
-`src/ui/components/FinancingSheet.jsx`; both sheets print through `PrintSheet` in `DealReport.jsx`.
+`src/ui/components/FinancingSheet.jsx`. The scope of work for contractors is `src/model/sow.js` (lines, specs from
+`SPECS` in `rehab.js`, terms) and `src/ui/components/ScopeOfWork.jsx`, opened from the rehab scope panel; its job
+details live on the deal as `workOrder` and line notes as `scope[item].note`. All three print through `PrintSheet`.
 
 ## The engine (`src/model/analyze.js`)
 

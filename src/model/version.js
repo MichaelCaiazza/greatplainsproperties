@@ -1,9 +1,10 @@
 // The version lives here and only here. Every push to main bumps it: npm run bump -- "what changed" (tools/bump.mjs),
 // which also stamps package.json and the service worker (tools/stamp.mjs).
-export const VERSION = '0.7.0'
+export const VERSION = '0.8.0'
 
 // [version, 'YYYY-MM-DD', one sentence], newest first.
 export const CHANGELOG = [
+  ['0.8.0', '2026-12-01', 'Scope of work: a GPP document for contractors to bid on, built from the rehab scope with the work spelled out, notes, terms and a bid block.'],
   ['0.7.0', '2026-12-01', 'Financing request: a one-page GPP sheet for lenders or investors to quote a loan on a deal, with LTC, LTV, DSCR and a blank lender quote box.'],
   ['0.6.2', '2026-12-01', 'Math audit against DealDesk and by hand; BRRRR stress rows show cash flow and cash left in, and buy & hold drops the appraisal row.'],
   ['0.6.1', '2026-12-01', 'BRRRR refinances only what returns your cash (capped at the LTV), not the full loan-to-value, so cash flow and the stress test add up.'],

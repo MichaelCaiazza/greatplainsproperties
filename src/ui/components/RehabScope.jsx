@@ -7,6 +7,7 @@ import { buildScope, compAdvice, COST_ITEMS, CONDITIONS } from '../../model/reha
 import { usd } from '../../model/fmt.js'
 import { uploadPhoto, readPhoto, deletePhoto, photoUrl } from '../../storage/api.js'
 import { Panel, Select, NumField, Icon, Chip, ConfirmButton } from './ui.jsx'
+import ScopeOfWork, { SowDialog } from './ScopeOfWork.jsx'
 import { notify } from '../undo.js'
 
 const ROOM_LABEL = { kitchen: 'Kitchen', bathroom: 'Bathroom', bedroom: 'Bedroom', living: 'Living', dining: 'Dining', basement: 'Basement', laundry: 'Laundry', garage: 'Garage', exterior: 'Exterior', roof: 'Roof', yard: 'Yard', mechanical: 'Mechanical', other: 'Other' }
@@ -18,6 +19,7 @@ export default function RehabScope({ deal, a }) {
   const { state, dispatch } = useStore()
   const sync = useSync()
   const hosted = sync.mode === 'live' || sync.mode === 'offline'
+  const [sow, setSow] = useState(null) // null · 'dialog' · 'print'
   const file = useRef(null)
   const [busy, setBusy] = useState(null) // what's happening: "Uploading 2 of 5", "Reading 1 of 3"
   const [err, setErr] = useState(null)
@@ -128,7 +130,10 @@ export default function RehabScope({ deal, a }) {
         {scope.total > 0 && (inUse
           ? <Chip tone="good">In use as the rehab budget</Chip>
           : <button type="button" className="btn primary sm" onClick={() => { dispatch({ type: 'deal/input', id: deal.id, key: 'rehab', value: scope.total }); notify(`Rehab budget set to ${usd(scope.total)}`) }}>Use {usd(scope.total)} as the rehab budget</button>)}
+        {scope.lines.some((l) => l.condition !== 'good') && <button type="button" className="btn sm" title="A document for contractors to bid on. Print it or save it as a PDF." onClick={() => setSow('dialog')}><Icon name="file" size={15} />Scope of work</button>}
       </div>
+      {sow === 'dialog' && <SowDialog deal={deal} scope={scope} dispatch={dispatch} onClose={() => setSow((x) => (x === 'dialog' ? null : x))} onPrint={() => setSow('print')} />}
+      {sow === 'print' && <ScopeOfWork deal={deal} scope={scope} contact={state.settings.contact} hosted={hosted} onDone={() => setSow(null)} />}
 
       {(scope.concerns.length > 0 || scope.lines.length > 0) && (
         <div className="scope-lists">

@@ -507,3 +507,26 @@ test('the financing request asks for the right loan for the plan, with LTC, LTV 
   assert.deepEqual(defaultRequests(d, a, 'hold'), [{ type: 'dscr-purchase', amount: 43500 }])
   assert.deepEqual(defaultRequests(d, a, 'wholesale'), [])
 })
+
+// ---- Scope of work ----
+import { sowData } from '../src/model/sow.js'
+import { ITEM_KEYS, SPECS } from '../src/model/rehab.js'
+test('the scope of work spells out each line for contractors, grouped by area, budget hidden by default', () => {
+  const d = normalizeDeal({ address: '1427 N Sample Ave, Wichita, KS', facts: { beds: 3, baths: 2, sqft: 1200 },
+    scope: { roof: { condition: 'replace', note: 'Check decking at the back' }, paint: { condition: 'refresh' }, bath: { condition: 'replace', qty: 2 }, hvac: { condition: 'good' } },
+    workOrder: { access: 'Lockbox 1234', weeks: 6, start: '2027-01-04' } })
+  const scope = buildScope({ picks: d.scope, house: { sqft: 1200, baths: 2 } })
+  const s = sowData(d, scope, { contact: { name: 'M. C.' } })
+  assert.equal(s.count, 3, 'good items are left out')
+  assert.deepEqual(s.groups.map((g) => g.id), ['envelope', 'bath', 'interior'])
+  const roof = s.groups[0].lines[0]
+  assert.equal(roof.work, 'Replace'); assert.match(roof.spec, /Tear off to deck/); assert.equal(roof.note, 'Check decking at the back')
+  assert.equal(roof.qty, 'About 1,200 sq ft of living area')
+  assert.equal(s.groups[1].lines[0].qty, '2 bathrooms')
+  assert.equal(s.showBudget, false); assert.equal(s.access, 'Lockbox 1234'); assert.equal(s.weeks, 6)
+  assert.equal(s.budget, scope.lines.reduce((t, l) => t + l.amount, 0))
+  assert.equal(s.fileName, '1427-n-sample-ave-scope-of-work')
+  // Notes survive normalizing; every cost item has a spec for both kinds of work.
+  assert.equal(normalizeDeal(d).scope.roof.note, 'Check decking at the back')
+  for (const k of ITEM_KEYS) for (const c of ['refresh', 'replace']) assert.ok(SPECS[k]?.[c], `${k} ${c} has a spec`)
+})

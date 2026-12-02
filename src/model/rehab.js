@@ -202,3 +202,31 @@ export function parsePhotoTags(text) {
   const concerns = (Array.isArray(j.concerns) ? j.concerns : []).map((c) => String(c).slice(0, 120)).filter(Boolean).slice(0, 6)
   return { room, items, concerns }
 }
+
+// ---- Scope of work: what each line means to a contractor ----
+// Where each item sits on the scope, and the work spelled out for a refresh and a replace.
+export const AREAS = [
+  ['site', 'Site and exterior'], ['envelope', 'Roof, siding and windows'], ['kitchen', 'Kitchen'], ['bath', 'Bathrooms'],
+  ['interior', 'Interior finishes'], ['systems', 'Mechanical, electrical and plumbing'], ['structure', 'Structure'],
+]
+export const SPECS = {
+  cleanout: { area: 'site', refresh: 'Remove debris and personal items; broom-clean throughout.', replace: 'Full cleanout of house, garage and yard, including large items; dumpster and haul-off included.' },
+  yard: { area: 'site', refresh: 'Mow, trim, edge and clear beds; remove overgrowth from the house.', replace: 'Regrade and reseed or sod; new mulch beds; remove dead trees and shrubs.' },
+  garage: { area: 'site', refresh: 'Clean out, patch and paint; tune up door and opener.', replace: 'New garage door and opener; repair framing and slab as needed.' },
+  roof: { area: 'envelope', refresh: 'Repair leaks, replace damaged shingles and flashing; clean gutters.', replace: 'Tear off to deck, replace damaged decking, new underlayment, architectural shingles, drip edge, flashing and vents; new gutters as needed.' },
+  siding: { area: 'envelope', refresh: 'Scrape, repair damaged boards, caulk, prime and paint exterior and trim.', replace: 'Remove and replace siding with wrap and trim; paint to match.' },
+  windows: { area: 'envelope', refresh: 'Repair or reglaze broken panes; replace screens; free stuck sashes.', replace: 'Replace windows with vinyl double-pane units; trim and caulk inside and out.' },
+  cabinets: { area: 'kitchen', refresh: 'Clean, repair, paint cabinet boxes and doors; new hinges and hardware.', replace: 'Remove and install new shaker-style cabinets per the existing layout; new hardware.' },
+  counters: { area: 'kitchen', refresh: 'Repair or resurface existing counters; new backsplash caulk.', replace: 'New counters (quartz or granite level-3, owner to confirm) with undermount sink and tile backsplash.' },
+  appliances: { area: 'kitchen', refresh: 'Clean and test existing appliances; replace failed parts.', replace: 'Supply and install new stainless range, refrigerator, dishwasher and microwave hood.' },
+  bath: { area: 'bath', refresh: 'Reglaze or deep-clean tub and tile, new vanity top and faucet, toilet, mirror, lighting and accessories; recaulk.', replace: 'Gut to studs; new tub or shower with tile surround, vanity, toilet, fixtures, exhaust fan, tile floor and lighting.' },
+  paint: { area: 'interior', refresh: 'Patch and paint walls throughout, one color; ceilings where stained.', replace: 'Repair drywall, prime and paint walls, ceilings, doors and trim throughout.' },
+  flooring: { area: 'interior', refresh: 'Clean and repair existing floors; refinish hardwood where present.', replace: 'Remove existing floors; install LVP throughout living areas and carpet in bedrooms, with transitions and base shoe.' },
+  trim: { area: 'interior', refresh: 'Repair and adjust doors; patch and paint trim; new knobs and stops.', replace: 'Replace interior doors, casing and baseboard; new hardware.' },
+  lighting: { area: 'interior', refresh: 'Replace broken fixtures, outlets, switches and covers; bulbs throughout.', replace: 'New light fixtures, ceiling fans in bedrooms, and new outlets, switches and covers throughout.' },
+  hvac: { area: 'systems', refresh: 'Service furnace and AC: clean, new filter, test and repair.', replace: 'Replace furnace and condenser with matched system; new thermostat; inspect ductwork.' },
+  waterHeater: { area: 'systems', refresh: 'Flush, test and repair water heater; verify relief valve and venting.', replace: 'Replace water heater to code, with expansion tank and pan as required.' },
+  electrical: { area: 'systems', refresh: 'Correct visible hazards; GFCI where required; smoke and CO detectors.', replace: 'Upgrade panel and service as needed; replace unsafe wiring; bring to code.' },
+  plumbing: { area: 'systems', refresh: 'Repair leaks; replace shutoffs and supply lines; clear drains.', replace: 'Replace supply and drain lines as needed (PEX); new main shutoff; pressure test.' },
+  foundation: { area: 'structure', refresh: 'Seal cracks, correct grading and downspouts away from the house.', replace: 'Structural repair per engineer’s recommendation (piering, wall bracing).' },
+}

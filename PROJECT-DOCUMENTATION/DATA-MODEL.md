@@ -40,6 +40,9 @@ it asks for), `applyStep` returns the patch: the stage plus what became known. F
 `listPrice`, `inputs.purchase` (the contract price) and `actuals` (purchase, rehab, rent, appraisal, sale, fee).
 The dashboards read these through `src/model/insights.js`.
 
+`workOrder { access, start, weeks, showBudget, notes }` holds the scope of work's job details; each `scope[item]` can
+carry a `note` printed under that line.
+
 ## Settings (`settings`, id `main`)
 
 `theme` (`system` · `light` · `dark`), `accent` (one of `ACCENTS`: `prairie, copper, sage, slate, ink`), `tourDone` (ISO · absent until

@@ -173,6 +173,11 @@ function contractOf(c) {
   if (!obj(c)) return null
   return { price: numOrNull(c.price), closeOn: day(c.closeOn), closedOn: day(c.closedOn) }
 }
+// The scope of work's details for contractors: how to get in, when to start, how long, whether to show your budget.
+function workOrderOf(w) {
+  const o = obj(w) || {}
+  return { access: str(o.access, 200), start: typeof o.start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.start) ? o.start : null, weeks: numOrNull(o.weeks), showBudget: o.showBudget === true, notes: str(o.notes, 600) }
+}
 // Your scope choices: per item a condition, an amount, or (bathrooms) a count, on top of what the photos said.
 function picks(p) {
   if (!obj(p)) return {}
@@ -183,6 +188,7 @@ function picks(p) {
     if (['good', 'refresh', 'replace'].includes(v.condition)) o.condition = v.condition
     const a = numOrNull(v.amount); if (a != null && a >= 0) o.amount = a
     const q = numOrNull(v.qty); if (q != null && q >= 0 && q <= 20) o.qty = q
+    if (typeof v.note === 'string' && v.note.trim()) o.note = v.note.slice(0, 300) // for the scope of work
     if (Object.keys(o).length) out[k] = o
   }
   return out
@@ -210,6 +216,7 @@ export function normalizeDeal(d = {}) {
     contract: contractOf(d.contract),
     listPrice: numOrNull(d.listPrice),
     scope: picks(d.scope),
+    workOrder: workOrderOf(d.workOrder),
     notes: str(d.notes, 20000),
     flagged: !!d.flagged,
     killedReason: str(d.killedReason, 300),
