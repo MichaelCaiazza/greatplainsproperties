@@ -1,5 +1,5 @@
 // The deal's stage, as a road with one next step: a track of the stages (done, current, ahead), a verb button for the
-// next move that asks for the number that just became real, and Decline off to the side. Clicking a stage on the track
+// next move that asks for the number that just became real, and Kill deal off to the side. Clicking a stage on the track
 // jumps there (with Undo) for the odd correction. The logic is src/model/flow.js.
 import React, { useEffect, useRef, useState } from 'react'
 import { STAGE_DEFS, STRATEGIES, strategyLabel } from '../../model/schema.js'
@@ -43,17 +43,17 @@ export default function StageFlow({ deal, a, dispatch }) {
           )
         })}
       </ol>
-      {killed && <p className="flow-note bad-text">Declined{deal.killedReason ? `: ${deal.killedReason}` : ''}</p>}
+      {killed && <p className="flow-note bad-text">Killed{deal.killedReason ? `: ${deal.killedReason}` : ''}</p>}
       {!killed && line && <p className="flow-note">{line}</p>}
       <div className="flow-acts">
         {steps.primary && <button type="button" className="btn primary" onClick={() => go(steps.primary)}>{steps.primary.verb}<Icon name="forward" size={16} /></button>}
         {steps.secondary.map((st) => <button key={st.id} type="button" className="btn" onClick={() => go(st)}>{st.verb}</button>)}
         <span className="flow-gap" />
         {steps.back && <button type="button" className="linkish" onClick={() => take(steps.back, {})}>{steps.back.verb}</button>}
-        {!killed && !STAGE_DEFS[deal.stage].done && <button type="button" className="linkish danger-text" onClick={() => setDeclining(true)}>Decline</button>}
+        {!killed && !STAGE_DEFS[deal.stage].done && <button type="button" className="linkish danger-text" onClick={() => setDeclining(true)}>Kill deal</button>}
       </div>
       {step && <StepDialog deal={deal} step={step} onClose={() => setStep(null)} onDone={(values) => take(step, values)} />}
-      {declining && <DeclineDialog onClose={() => setDeclining(false)} onDone={(reason) => changeDeal(dispatch, deal, { type: 'deal/update', id: deal.id, patch: { ...jumpTo(deal, 'killed'), killedReason: reason } }, `Declined ${street(deal)}`)} />}
+      {declining && <KillDialog onClose={() => setDeclining(false)} onDone={(reason) => changeDeal(dispatch, deal, { type: 'deal/update', id: deal.id, patch: { ...jumpTo(deal, 'killed'), killedReason: reason } }, `Killed ${street(deal)}`)} />}
     </section>
   )
 }
@@ -82,10 +82,11 @@ function StepDialog({ deal, step, onClose, onDone }) {
   )
 }
 
-function DeclineDialog({ onClose, onDone }) {
+function KillDialog({ onClose, onDone }) {
   const [reason, setReason] = useState('')
   return (
-    <Dialog title="Decline this deal?" confirm="Decline" danger onClose={onClose} onConfirm={() => onDone(reason.trim())}>
+    <Dialog title="Kill this deal?" confirm="Kill deal" danger onClose={onClose} onConfirm={() => onDone(reason.trim())}>
+      <p className="dim">It comes off the board and stops counting as active. Nothing is deleted, and Restore brings it back.</p>
       <TextField label="Reason (optional)" value={reason} onChange={setReason} placeholder="Seller wouldn’t come down" />
     </Dialog>
   )

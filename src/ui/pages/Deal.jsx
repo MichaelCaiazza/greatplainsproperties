@@ -1,6 +1,6 @@
 // One deal, start to finish: the read (verdict and max offer for all four strategies), the numbers behind it, the
 // lookup, ✦ Read this deal, and — once it's yours — what actually happened against what you projected.
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import StageFlow from '../components/StageFlow.jsx'
 import DealReport from '../components/DealReport.jsx'
 import FinancingSheet, { FinancingDialog } from '../components/FinancingSheet.jsx'
@@ -58,7 +58,7 @@ export default function Deal({ id }) {
       </div>
 
       <header className="deal-head">
-        <textarea className="title-input" rows={1} value={deal.address} placeholder="Address" onChange={(e) => upd({ address: e.target.value.replace(/\n/g, ' ') })} aria-label="Address" />
+        <TitleInput value={deal.address} onChange={(v) => upd({ address: v })} />
         <div className="deal-head-row">
           <Select className="inline" value={deal.source} onChange={(v) => upd({ source: v })} options={[{ value: '', label: 'Source', menuLabel: 'None' }, ...SOURCES.map((s) => ({ value: s, label: s }))]} />
         </div>
@@ -120,6 +120,16 @@ export default function Deal({ id }) {
   )
 }
 
+
+// The address, edited in place: a text box that grows with the text (never a scrollbar) and keeps to one paragraph.
+function TitleInput({ value, onChange }) {
+  const ref = useRef(null)
+  const fit = () => { const el = ref.current; if (el) { el.style.height = '0px'; el.style.height = `${el.scrollHeight}px` } }
+  useLayoutEffect(fit, [value])
+  useEffect(() => { window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit) }, [])
+  return <textarea ref={ref} className="title-input" rows={1} value={value} placeholder="Address" aria-label="Address" spellCheck={false}
+    onChange={(e) => onChange(e.target.value.replace(/\n/g, ' '))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
+}
 
 // The deal analyzed as one strategy: switch between the four along the top, its max offer and targets, every number.
 function StrategyFocus({ s, a, canSwitch, onSwitch }) {

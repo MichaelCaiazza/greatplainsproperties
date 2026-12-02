@@ -36,7 +36,7 @@ export default function Pipeline() {
   const rows = useMemo(() => state.deals.filter((d) => d.stage !== 'lead' && d.stage !== 'killed').map((d) => ({ d, a: analyze(d, state.settings) })), [state.deals, state.settings])
   const open = rows.filter((r) => isOpen(r.d))
   const done = rows.filter((r) => DONE.includes(r.d.stage))
-  // Declined after it reached the pipeline (declined leads stay under Leads › Declined)
+  // Killed after it reached the pipeline (killed leads stay under Leads › Killed)
   const declined = useMemo(() => state.deals.filter((d) => d.stage === 'killed' && d.stageHistory.some((h) => !['lead', 'killed'].includes(h.stage)))
     .sort((x, y) => lastMove(y).localeCompare(lastMove(x))), [state.deals])
   const [showDeclined, setShowDeclined] = useState(false)
@@ -153,14 +153,14 @@ export default function Pipeline() {
       )}
       {declined.length > 0 && (
         <section className="group">
-          <button type="button" className="disclose" aria-expanded={showDeclined} onClick={() => setShowDeclined(!showDeclined)}><span className={`tri ${showDeclined ? 'open' : ''}`} />Declined<span className="group-n">{declined.length}</span></button>
+          <button type="button" className="disclose" aria-expanded={showDeclined} onClick={() => setShowDeclined(!showDeclined)}><span className={`tri ${showDeclined ? 'open' : ''}`} />Killed<span className="group-n">{declined.length}</span></button>
           {showDeclined && <ul className="rows quiet">{declined.map((d) => {
             const before = [...d.stageHistory].reverse().find((h) => h.stage !== 'killed')?.stage
             return (
               <li key={d.id} className="row rail-bad" onClick={() => go(`deal/${d.id}`)}>
                 <div className="row-main">
                   <div className="row-title"><span>{street(d.address)}</span>{d.strategy && <span className="tag">{strategyLabel(d.strategy)}</span>}</div>
-                  <div className="row-sub">{[before && `Declined at ${stageLabel(before)}`, d.killedReason].filter(Boolean).join(' · ')}</div>
+                  <div className="row-sub">{[before && `Killed at ${stageLabel(before)}`, d.killedReason].filter(Boolean).join(' · ')}</div>
                 </div>
                 <div className="row-side"><span className="row-sub">{new Date(lastMove(d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span></div>
               </li>

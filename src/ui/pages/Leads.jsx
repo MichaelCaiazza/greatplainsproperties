@@ -93,7 +93,7 @@ export default function Leads() {
 
       {killed.length > 0 && (
         <section className="group">
-          <button type="button" className="disclose" aria-expanded={showKilled} onClick={() => setShowKilled(!showKilled)}><span className={`tri ${showKilled ? 'open' : ''}`} />Declined<span className="group-n">{killed.length}</span></button>
+          <button type="button" className="disclose" aria-expanded={showKilled} onClick={() => setShowKilled(!showKilled)}><span className={`tri ${showKilled ? 'open' : ''}`} />Killed<span className="group-n">{killed.length}</span></button>
           {showKilled && <ul className="rows quiet">{killed.map(({ d, a }) => <LeadRow key={d.id} d={d} a={a} dispatch={dispatch} killed />)}</ul>}
         </section>
       )}
@@ -202,11 +202,11 @@ function LeadRow({ d, a, dispatch, killed }) {
   const room = best && d.asking != null ? best.maxOffer - d.asking : null
   const street = d.address.split(',')[0]
   const pursue = () => { changeDeal(dispatch, d, { type: 'deal/stage', id: d.id, stage: 'analyzing' }, `${street} moved to Analyzing`); go(`deal/${d.id}`) }
-  const pass = () => changeDeal(dispatch, d, { type: 'deal/stage', id: d.id, stage: 'killed', reason: '' }, `Declined ${street}`)
+  const pass = () => changeDeal(dispatch, d, { type: 'deal/stage', id: d.id, stage: 'killed', reason: '' }, `Killed ${street}`)
   const putBack = () => changeDeal(dispatch, d, { type: 'deal/stage', id: d.id, stage: 'lead' }, `Restored ${street} to leads`)
   return (
     <Swipe as="li" cardClassName={`row rail-${verdictTone(a.verdict)}`} onTap={() => go(`deal/${d.id}`)}
-      {...(killed ? { onGo: putBack, goLabel: 'Restore' } : { onGo: pursue, goLabel: 'Advance', onNo: pass, noLabel: 'Decline' })}>
+      {...(killed ? { onGo: putBack, goLabel: 'Restore' } : { onGo: pursue, goLabel: 'Advance', onNo: pass, noLabel: 'Kill' })}>
       <div className="row-main">
         <div className="row-title">
           <span>{d.address.split(',')[0]}</span>
@@ -224,7 +224,7 @@ function LeadRow({ d, a, dispatch, killed }) {
           : <>
             {!d.lookup && <LookupButton deal={d} small />}
             <button type="button" className="btn sm" onClick={pursue}>Advance</button>
-            <button type="button" className="x-btn" title="Decline" aria-label="Decline this lead" onClick={pass}><Icon name="x" size={17} /></button>
+            <button type="button" className="x-btn" title="Kill" aria-label="Kill this lead" onClick={pass}><Icon name="x" size={17} /></button>
           </>}
       </div>
     </Swipe>

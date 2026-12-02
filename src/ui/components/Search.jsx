@@ -56,7 +56,7 @@ export function SearchPalette({ onClose, onAdd }) {
     for (const [id, label] of PAGES) if (!words.length || hasAll(words, label)) out.push({ t: 'page', id, label, sub: 'Page' })
     for (const d of matchDeals(state.deals, q)) {
       const town = String(d.address).split(',').slice(1, 2).join('').trim()
-      out.push({ t: 'deal', id: d.id, done: d.stage === 'killed', label: String(d.address).split(',')[0], sub: [town, d.stage === 'killed' ? 'Declined' : stageLabel(d.stage), d.asking != null ? usd(d.asking) : null].filter(Boolean).join(' · ') })
+      out.push({ t: 'deal', id: d.id, done: d.stage === 'killed', label: String(d.address).split(',')[0], sub: [town, d.stage === 'killed' ? 'Killed' : stageLabel(d.stage), d.asking != null ? usd(d.asking) : null].filter(Boolean).join(' · ') })
     }
     return out
   }, [q, state.deals])
