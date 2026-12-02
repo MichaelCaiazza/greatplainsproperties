@@ -1,9 +1,10 @@
 // The version lives here and only here. Every push to main bumps it: npm run bump -- "what changed" (tools/bump.mjs),
 // which also stamps package.json and the service worker (tools/stamp.mjs).
-export const VERSION = '0.8.4'
+export const VERSION = '0.8.5'
 
 // [version, 'YYYY-MM-DD', one sentence], newest first.
 export const CHANGELOG = [
+  ['0.8.5', '2026-12-01', 'Drive folder button on each property: paste a folder link once and it opens that property’s documents.'],
   ['0.8.4', '2026-12-01', 'Tax and insurance estimators under Numbers, for Kansas: tax from the mill levy (now, at the price, after rehab) and insurance from Kansas average premiums for the coverage.'],
   ['0.8.3', '2026-12-01', 'Decline is now Kill deal (Killed lists on Leads and Pipeline), and the address on a deal sizes to its text with no scrollbar.'],
   ['0.8.2', '2026-12-01', 'Deals declined in the pipeline get their own Declined list on Pipeline, and Restore returns a deal to the stage it was declined at.'],

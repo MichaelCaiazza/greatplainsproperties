@@ -1026,3 +1026,12 @@ kbd { font: 600 11.5px var(--font); color: var(--text-2); background: var(--soft
 .est-rows .chip { justify-self: end; }
 .est-src { margin: 4px 0 0; }
 @media (max-width: 760px) { .est-grid { grid-template-columns: 1fr; gap: 20px; } }
+
+/* Drive folder link on a property */
+.qlink.add { border: 1px dashed var(--rule-strong); background: none; cursor: pointer; font-family: inherit; }
+.qlink.drive { color: var(--text); background: color-mix(in srgb, var(--hi) 14%, var(--soft-2)); }
+.qlink-pair { display: inline-flex; align-items: center; gap: 2px; }
+.qlink-edit { width: 26px; height: 26px; border-radius: 50%; border: 0; background: none; color: var(--text-3); display: grid; place-items: center; cursor: pointer; }
+.qlink-edit:hover { background: var(--soft-2); color: var(--text); }
+@media (max-width: 600px) { .qlink-edit { width: 32px; height: 32px; } }
+.dialog-body > p + .field, .dialog-body > p + .step-fields { margin-top: 8px; }

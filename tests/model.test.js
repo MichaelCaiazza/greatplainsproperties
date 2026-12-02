@@ -557,3 +557,8 @@ test('Kansas tax and insurance estimators', () => {
   for (const [cov, yr] of [[100000, 2057], [250000, 3714], [500000, 6504]]) assert.ok(Math.abs(insuranceEstimate({ coverage: cov }).yearly - yr) <= 15, `${cov}`)
   assert.equal(insuranceEstimate({ coverage: null }), null)
 })
+
+test('a property keeps an https folder link and nothing else', () => {
+  assert.equal(normalizeDeal({ driveUrl: ' https://drive.google.com/drive/folders/abc123 ' }).driveUrl, 'https://drive.google.com/drive/folders/abc123')
+  for (const bad of ['javascript:alert(1)', 'http://drive.google.com/x', 'drive.google.com/x', 42, null]) assert.equal(normalizeDeal({ driveUrl: bad }).driveUrl, '')
+})

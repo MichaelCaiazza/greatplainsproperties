@@ -63,7 +63,7 @@ export default function Deal({ id }) {
         <div className="deal-head-row">
           <Select className="inline" value={deal.source} onChange={(v) => upd({ source: v })} options={[{ value: '', label: 'Source', menuLabel: 'None' }, ...SOURCES.map((s) => ({ value: s, label: s }))]} />
         </div>
-        <QuickLinks deal={deal} links={state.settings.links} stale={state.settings.smart.staleNudge && isStale(deal, state.settings.smart.staleDays)} />
+        <QuickLinks deal={deal} links={state.settings.links} stale={state.settings.smart.staleNudge && isStale(deal, state.settings.smart.staleDays)} onDrive={(v) => upd({ driveUrl: v })} />
       </header>
 
       <StageFlow deal={deal} a={a} dispatch={dispatch} />
@@ -339,14 +339,36 @@ function Actuals({ deal, dispatch }) {
 }
 
 // ✦ The address on the sites you use, and a nudge when the deal has sat still.
-function QuickLinks({ deal, links, stale }) {
+function QuickLinks({ deal, links, stale, onDrive }) {
   const on = LINKS.filter(([k]) => links[k])
-  if (!deal.address || (!on.length && !stale)) return null
+  const [editing, setEditing] = useState(false)
   return (
     <div className="quick-links">
       {stale && <span className="tag warn"><span className="ai-star">✦</span> No stage change in {Math.floor((Date.now() - Date.parse(deal.stageHistory.at(-1).at)) / 864e5)} days</span>}
-      {on.map(([k, l]) => <a key={k} className="qlink" href={LINK_URL[k](deal.address)} target="_blank" rel="noreferrer">{l}<Icon name="external" size={13} /></a>)}
+      {deal.driveUrl
+        ? <span className="qlink-pair">
+          <a className="qlink drive" href={deal.driveUrl} target="_blank" rel="noreferrer"><Icon name="folder" size={14} />Drive folder<Icon name="external" size={13} /></a>
+          <button type="button" className="qlink-edit" title="Change the Drive folder link" aria-label="Change the Drive folder link" onClick={() => setEditing(true)}><Icon name="edit" size={13} /></button>
+        </span>
+        : <button type="button" className="qlink add" onClick={() => setEditing(true)}><Icon name="plus" size={13} />Drive folder</button>}
+      {deal.address && on.map(([k, l]) => <a key={k} className="qlink" href={LINK_URL[k](deal.address)} target="_blank" rel="noreferrer">{l}<Icon name="external" size={13} /></a>)}
+      {editing && <DriveDialog value={deal.driveUrl} onClose={() => setEditing(false)} onSave={onDrive} />}
     </div>
+  )
+}
+
+// Paste the link to this property's folder (Google Drive, or any https link: Dropbox, OneDrive, SharePoint).
+function DriveDialog({ value, onClose, onSave }) {
+  const [v, setV] = useState(value || '')
+  const t = v.trim()
+  const ok = !t || /^https:\/\/\S+$/i.test(t)
+  return (
+    <Dialog title="Drive folder" confirm={t ? 'Save' : value ? 'Remove link' : 'Save'} onClose={onClose} onConfirm={() => ok && onSave(t)}>
+      <p className="dim">Paste the link to this property’s folder. In Google Drive: open the folder, then Share › Copy link (or copy the address bar).</p>
+      <TextField label="Folder link" value={v} onChange={setV} placeholder="https://drive.google.com/drive/folders/…" />
+      {!ok && <p className="note bad">Paste a full link starting with https://</p>}
+      {value && t && <button type="button" className="linkish danger-text" onClick={() => { onSave(''); onClose() }}>Remove the link</button>}
+    </Dialog>
   )
 }
 

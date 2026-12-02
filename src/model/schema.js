@@ -173,6 +173,12 @@ function contractOf(c) {
   if (!obj(c)) return null
   return { price: numOrNull(c.price), closeOn: day(c.closeOn), closedOn: day(c.closedOn) }
 }
+// A pasted folder link: https only, so nothing else can sneak into an href.
+function linkOf(v) {
+  if (typeof v !== 'string') return ''
+  const t = v.trim()
+  try { const u = new URL(t); return u.protocol === 'https:' ? u.href.slice(0, 1000) : '' } catch { return '' }
+}
 // The scope of work's details for contractors: how to get in, when to start, how long, whether to show your budget.
 function workOrderOf(w) {
   const o = obj(w) || {}
@@ -217,6 +223,7 @@ export function normalizeDeal(d = {}) {
     listPrice: numOrNull(d.listPrice),
     scope: picks(d.scope),
     workOrder: workOrderOf(d.workOrder),
+    driveUrl: linkOf(d.driveUrl), // this property's documents folder (Google Drive or any https link)
     notes: str(d.notes, 20000),
     flagged: !!d.flagged,
     killedReason: str(d.killedReason, 300),
