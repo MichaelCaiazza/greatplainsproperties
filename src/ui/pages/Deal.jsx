@@ -11,11 +11,11 @@ import { photoUrl } from '../../storage/api.js'
 import { useStore, useSync } from '../../state/store.jsx'
 import { SOURCES, STAGE_DEFS, stagesFor, stageLabel, DEAL_INPUTS, ASSUMPTIONS, actualsFor, strategyLabel, LINKS, DEFAULTS, houseOf } from '../../model/schema.js'
 import { dealCsv, csvName } from '../../model/csv.js'
-import { REHAB_LEVELS, rehabEstimate, offerDraft, offerRequest, LINK_URL, isStale } from '../../model/smart.js'
+import { REHAB_LEVELS, rehabEstimate, offerDraft, offerRequest, LINK_URL, needsPlace, isStale } from '../../model/smart.js'
 import { usd, shortDate } from '../../model/fmt.js'
 import { analyze, buyBoxChecks, strategyVerdict } from '../../model/analyze.js'
 import { readDealRequest, parseRead } from '../../model/ai.js'
-import { askAI } from '../../storage/api.js'
+import { askAI, getPlaces } from '../../storage/api.js'
 import { go, back } from '../nav.js'
 import { changeDeal } from '../undo.js'
 import { Icon, NumField, TextField, Select, Panel, Chip, ConfirmButton, Tip, Dialog, Menu } from '../components/ui.jsx'
@@ -79,7 +79,7 @@ export default function Deal({ id }) {
         <div className="deal-head-row">
           <Select className="inline" value={deal.source} onChange={(v) => upd({ source: v })} options={[{ value: '', label: 'Source', menuLabel: 'None' }, ...SOURCES.map((s) => ({ value: s, label: s }))]} />
         </div>
-        <QuickLinks deal={deal} links={state.settings.links} stale={state.settings.smart.staleNudge && isStale(deal, state.settings.smart.staleDays)} onDrive={(v) => upd({ driveUrl: v })} />
+        <QuickLinks deal={deal} links={state.settings.links} stale={state.settings.smart.staleNudge && isStale(deal, state.settings.smart.staleDays)} onDrive={(v) => upd({ driveUrl: v })} onPlace={(place) => upd({ place })} hosted={sync.mode === 'live' || sync.mode === 'offline'} />
       </header>
 
       <StageFlow deal={deal} a={a} dispatch={dispatch} />
@@ -380,8 +380,27 @@ function Actuals({ deal, dispatch }) {
 }
 
 // ✦ The address on the sites you use, and a nudge when the deal has sat still.
-function QuickLinks({ deal, links, stale, onDrive }) {
+function QuickLinks({ deal, links, stale, onDrive, onPlace, hosted }) {
   const on = LINKS.filter(([k]) => links[k])
+  // What's known about where the property is: a lookup's coordinates, or what the Worker found for this address.
+  const saved = deal.place?.for === deal.address ? deal.place : null
+  const lp = deal.lookup?.property
+  const place = { lat: saved?.lat ?? lp?.lat ?? null, lng: saved?.lng ?? lp?.lng ?? null, redfin: saved?.redfin ?? null }
+  // Redfin and Street View need the place found first: open the tab now (so it isn't blocked), then send it there.
+  const open = (k) => async (e) => {
+    if (!hosted || saved || !needsPlace(k, place)) return // already looked for this address: use what's known
+    e.preventDefault()
+    const w = window.open('about:blank', '_blank')
+    if (w) w.opener = null // the opened site gets no handle back to this page
+    let found = place
+    try {
+      const r = await getPlaces(deal.address)
+      found = { lat: place.lat ?? r.lat, lng: place.lng ?? r.lng, redfin: r.redfin }
+      onPlace({ ...found, for: deal.address })
+    } catch {}
+    const url = LINK_URL[k](deal.address, found)
+    if (w) w.location.href = url; else window.open(url, '_blank')
+  }
   const [editing, setEditing] = useState(false)
   return (
     <div className="quick-links">
@@ -392,7 +411,7 @@ function QuickLinks({ deal, links, stale, onDrive }) {
           <button type="button" className="qlink-edit" title="Change the Drive folder link" aria-label="Change the Drive folder link" onClick={() => setEditing(true)}><Icon name="edit" size={13} /></button>
         </span>
         : <button type="button" className="qlink add" onClick={() => setEditing(true)}><Icon name="plus" size={13} />Drive folder</button>}
-      {deal.address && on.map(([k, l]) => <a key={k} className="qlink" href={LINK_URL[k](deal.address)} target="_blank" rel="noreferrer">{l}<Icon name="external" size={13} /></a>)}
+      {deal.address && on.map(([k, l]) => <a key={k} className="qlink" href={LINK_URL[k](deal.address, place)} onClick={open(k)} target="_blank" rel="noreferrer">{l}<Icon name="external" size={13} /></a>)}
       {editing && <DriveDialog value={deal.driveUrl} onClose={() => setEditing(false)} onSave={onDrive} />}
     </div>
   )

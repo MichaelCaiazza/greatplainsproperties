@@ -562,3 +562,20 @@ test('a property keeps an https folder link and nothing else', () => {
   assert.equal(normalizeDeal({ driveUrl: ' https://drive.google.com/drive/folders/abc123 ' }).driveUrl, 'https://drive.google.com/drive/folders/abc123')
   for (const bad of ['javascript:alert(1)', 'http://drive.google.com/x', 'drive.google.com/x', 42, null]) assert.equal(normalizeDeal({ driveUrl: bad }).driveUrl, '')
 })
+
+// ---- Quick links ----
+import { splitAddress, needsPlace } from '../src/model/smart.js'
+test('quick links: Realtor.com from the address, Redfin and Street View from the found place', () => {
+  const a = '107 N Olive St, Leon, KS 67074'
+  assert.deepEqual(splitAddress(a), { street: '107 N Olive St', city: 'Leon', state: 'KS', zip: '67074' })
+  assert.equal(LINK_URL.realtor(a), 'https://www.realtor.com/realestateandhomes-detail/107-N-Olive-St_Leon_KS_67074')
+  assert.equal(LINK_URL.realtor('9 Elm St, Park City, KS'), 'https://www.realtor.com/realestateandhomes-search/Park-City_KS')
+  assert.equal(LINK_URL.streetview(a, { lat: 37.69, lng: -96.78 }), 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=37.69,-96.78')
+  assert.match(LINK_URL.streetview(a, {}), /maps\/search/)
+  assert.equal(LINK_URL.redfin(a, { redfin: 'https://www.redfin.com/KS/Leon/107-N-Olive-St-67074/home/123' }), 'https://www.redfin.com/KS/Leon/107-N-Olive-St-67074/home/123')
+  assert.match(LINK_URL.redfin(a, null), /google\.com\/search\?q=site%3Aredfin\.com/)
+  assert.equal(needsPlace('streetview', { lat: 1, lng: 2 }), false); assert.equal(needsPlace('redfin', {}), true); assert.equal(needsPlace('zillow', {}), false)
+  // Only a redfin.com link and real coordinates are kept on the deal.
+  assert.deepEqual(normalizeDeal({ place: { lat: 37.69, lng: -96.78, redfin: 'javascript:x', for: a } }).place, { lat: 37.69, lng: -96.78, redfin: null, for: a })
+  assert.equal(normalizeDeal({ place: { lat: 200, lng: 5 } }).place.lat, null)
+})

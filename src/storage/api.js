@@ -52,3 +52,6 @@ export async function scanList(file) {
   if (!r.ok) throw new Error(j.error || `Couldn’t read the photo (${r.status}).`)
   return j
 }
+
+// Coordinates and the Redfin page for an address (worker/places.js).
+export async function getPlaces(address) { needHost(); return api(`places?address=${encodeURIComponent(address)}`) }

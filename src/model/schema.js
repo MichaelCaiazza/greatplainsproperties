@@ -174,6 +174,13 @@ function contractOf(c) {
   if (!obj(c)) return null
   return { price: numOrNull(c.price), closeOn: day(c.closeOn), closedOn: day(c.closedOn) }
 }
+function placeOf(p) {
+  if (!obj(p)) return null
+  const lat = numOrNull(p.lat), lng = numOrNull(p.lng)
+  const ok = lat != null && lng != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+  const redfin = typeof p.redfin === 'string' && /^https:\/\/www\.redfin\.com\//.test(p.redfin) ? p.redfin.slice(0, 500) : null
+  return { lat: ok ? lat : null, lng: ok ? lng : null, redfin, for: str(p.for, 300) } // for: the address it was found for
+}
 // A pasted folder link: https only, so nothing else can sneak into an href.
 function linkOf(v) {
   if (typeof v !== 'string') return ''
@@ -225,6 +232,7 @@ export function normalizeDeal(d = {}) {
     scope: picks(d.scope),
     workOrder: workOrderOf(d.workOrder),
     driveUrl: linkOf(d.driveUrl), // this property's documents folder (Google Drive or any https link)
+    place: placeOf(d.place), // where it is: coordinates for Street View, its Redfin page (worker/places.js)
     notes: str(d.notes, 20000),
     flagged: !!d.flagged,
     killedReason: str(d.killedReason, 300),
@@ -248,7 +256,7 @@ export const SMART = [
   ['staleNudge', '✦ Stale deal alerts', 'Flags deals with no stage change in a set number of days and counts them on Pipeline.', true],
 ]
 export const SMART_KEYS = SMART.map((f) => f[0])
-export const LINKS = [['zillow', 'Zillow'], ['redfin', 'Redfin'], ['maps', 'Google Maps'], ['streetview', 'Street View']]
+export const LINKS = [['zillow', 'Zillow'], ['redfin', 'Redfin'], ['realtor', 'Realtor.com'], ['maps', 'Google Maps'], ['streetview', 'Street View']]
 // Your changes to the rehab cost table: { item: { refresh?, replace? }, addBath?, addBed? }.
 function costOverrides(c) {
   if (!obj(c)) return {}

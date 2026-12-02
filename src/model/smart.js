@@ -102,9 +102,26 @@ export function offerRequest(deal, a, draft) {
 
 // ---- Quick links ----------------------------------------------------------------------------------------------
 const q = (s) => encodeURIComponent(String(s || '').trim())
+// "107 N Olive St, Leon, KS 67074" → { street, city, state, zip }
+export function splitAddress(a) {
+  const m = String(a || '').trim().match(/^(.+?),\s*([^,]+?),\s*([A-Za-z]{2})\.?(?:\s+(\d{5}))?(?:-\d{4})?(?:,\s*(?:USA|United States))?$/)
+  return m ? { street: m[1].trim(), city: m[2].trim(), state: m[3].toUpperCase(), zip: m[4] || null } : null
+}
+const dash = (s) => String(s).trim().replace(/[#.,]/g, '').replace(/\s+/g, '-')
+// Where each quick link goes. place: { lat, lng, redfin } once known (worker/places.js), else a sensible fallback.
 export const LINK_URL = {
   zillow: (a) => `https://www.zillow.com/homes/${q(a).replace(/%20/g, '-')}_rb/`,
-  redfin: (a) => `https://www.redfin.com/search#query=${q(a)}`,
+  redfin: (a, place) => place?.redfin || `https://www.google.com/search?q=${q(`site:redfin.com ${a}`)}`,
+  realtor: (a) => {
+    const p = splitAddress(a)
+    if (p?.zip) return `https://www.realtor.com/realestateandhomes-detail/${dash(p.street)}_${dash(p.city)}_${p.state}_${p.zip}`
+    if (p) return `https://www.realtor.com/realestateandhomes-search/${dash(p.city)}_${p.state}`
+    return `https://www.google.com/search?q=${q(`site:realtor.com ${a}`)}`
+  },
   maps: (a) => `https://www.google.com/maps/search/?api=1&query=${q(a)}`,
-  streetview: (a) => `https://www.google.com/maps/search/?api=1&query=${q(a)}&layer=c`,
+  streetview: (a, place) => (place?.lat != null && place?.lng != null
+    ? `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${place.lat},${place.lng}`
+    : `https://www.google.com/maps/search/?api=1&query=${q(a)}`),
 }
+// Which links still need the Worker to find the place first.
+export const needsPlace = (k, place) => (k === 'redfin' && !place?.redfin) || (k === 'streetview' && (place?.lat == null || place?.lng == null))

@@ -239,3 +239,21 @@ test('capture: a spoken lead is transcribed; a photographed list comes back as p
   assert.equal((await raw(env, '/api/capture/voice', { method: 'POST', body: '{}', type: 'application/json', email: 'stranger@x.com' })).status >= 400, true)
   assert.ok(seen.includes('@cf/openai/whisper-large-v3-turbo'))
 })
+
+import { handlePlaces, redfinFromAutocomplete } from '../worker/places.js'
+test('places: coordinates from OpenStreetMap, the Redfin page from its autocomplete', async () => {
+  const seen = []
+  const fake = async (url, init) => {
+    seen.push([url, init?.headers?.['user-agent']])
+    if (url.includes('nominatim')) return new Response(JSON.stringify([{ lat: '37.6911', lon: '-96.7817' }]))
+    return new Response('{}&&' + JSON.stringify({ payload: { exactMatch: { url: '/KS/Leon/107-N-Olive-St-67074/home/98765' } } }))
+  }
+  const r = await handlePlaces(null, new URL('https://x/api/places?address=107%20N%20Olive%20St%2C%20Leon%2C%20KS'), fake)
+  assert.deepEqual(await r.json(), { lat: 37.6911, lng: -96.7817, redfin: 'https://www.redfin.com/KS/Leon/107-N-Olive-St-67074/home/98765' })
+  assert.ok(seen.every(([, ua]) => /GreatPlainsProperties/.test(ua)), 'identifies itself')
+  assert.equal(redfinFromAutocomplete('{}&&{"payload":{"sections":[{"rows":[{"url":"/city/123/KS/Leon"}]}]}}'), null, 'a city is not a home page')
+  assert.equal(redfinFromAutocomplete('not json'), null)
+  const none = await handlePlaces(null, new URL('https://x/api/places?address=nowhere'), async () => new Response('[]'))
+  assert.deepEqual(await none.json(), { lat: null, lng: null, redfin: null })
+  assert.equal((await handlePlaces(null, new URL('https://x/api/places'))).status, 400)
+})

@@ -53,6 +53,7 @@ export function shape(address, prop, rent, val) {
       lastSalePrice: p0.lastSalePrice ?? null, lastSaleDate: p0.lastSaleDate ? String(p0.lastSaleDate).slice(0, 10) : null,
       propertyTaxes: last(p0.propertyTaxes)?.total ?? null, taxAssessment: last(p0.taxAssessments)?.value ?? null,
       owner: p0.owner?.names?.[0] ?? null, ownerOccupied: p0.ownerOccupied ?? null,
+      lat: p0.latitude ?? val?.latitude ?? null, lng: p0.longitude ?? val?.longitude ?? null,
     } : null,
     rent: rent ? { estimate: rent.rent ?? null, low: rent.rentRangeLow ?? null, high: rent.rentRangeHigh ?? null, comps: comps(rent.comparables, false) } : null,
     value: val ? { estimate: val.price ?? null, low: val.priceRangeLow ?? null, high: val.priceRangeHigh ?? null, comps: comps(val.comparables, true) } : null,
