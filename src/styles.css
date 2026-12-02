@@ -1064,3 +1064,15 @@ kbd { font: 600 11.5px var(--font); color: var(--text-2); background: var(--soft
 .notes-panel .field { flex: 1; display: flex; flex-direction: column; }
 .notes-panel textarea { flex: 1; min-height: 140px; resize: none; }
 @media (max-width: 1060px) { .deal-col > .notes-panel { flex: none; } .notes-panel textarea { flex: none; } }
+
+/* Stage flow actions: one row of equal-height buttons under a rule, next step on the left, back and kill on the right */
+.flow-acts { border-top: 1px solid var(--rule); padding-top: 14px; gap: 8px; }
+.flow-acts .btn { height: 38px; }
+.flow-acts .btn.ghost { padding: 0 12px; gap: 6px; }
+.flow-acts .btn.ghost .icon { opacity: .75; }
+.flow-acts .btn.kill { color: var(--bad); }
+.flow-acts .btn.kill:hover:not(:disabled) { background: var(--bad-soft); color: var(--bad); }
+@media (max-width: 640px) {
+  .flow-acts .flow-gap { display: none; }
+  .flow-acts .btn.ghost { flex: 1 1 0; justify-content: center; }
+}

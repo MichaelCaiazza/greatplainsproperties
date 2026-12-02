@@ -49,8 +49,8 @@ export default function StageFlow({ deal, a, dispatch }) {
         {steps.primary && <button type="button" className="btn primary" onClick={() => go(steps.primary)}>{steps.primary.verb}<Icon name="forward" size={16} /></button>}
         {steps.secondary.map((st) => <button key={st.id} type="button" className="btn" onClick={() => go(st)}>{st.verb}</button>)}
         <span className="flow-gap" />
-        {steps.back && <button type="button" className="linkish" onClick={() => take(steps.back, {})}>{steps.back.verb}</button>}
-        {!killed && !STAGE_DEFS[deal.stage].done && <button type="button" className="linkish danger-text" onClick={() => setDeclining(true)}>Kill deal</button>}
+        {steps.back && <button type="button" className="btn ghost" onClick={() => take(steps.back, {})}><Icon name="back" size={16} />{steps.back.verb}</button>}
+        {!killed && !STAGE_DEFS[deal.stage].done && <button type="button" className="btn ghost kill" onClick={() => setDeclining(true)}><Icon name="x" size={16} />Kill deal</button>}
       </div>
       {step && <StepDialog deal={deal} step={step} onClose={() => setStep(null)} onDone={(values) => take(step, values)} />}
       {declining && <KillDialog onClose={() => setDeclining(false)} onDone={(reason) => changeDeal(dispatch, deal, { type: 'deal/update', id: deal.id, patch: { ...jumpTo(deal, 'killed'), killedReason: reason } }, `Killed ${street(deal)}`)} />}

@@ -1,9 +1,10 @@
 // The version lives here and only here. Every push to main bumps it: npm run bump -- "what changed" (tools/bump.mjs),
 // which also stamps package.json and the service worker (tools/stamp.mjs).
-export const VERSION = '0.9.4'
+export const VERSION = '0.9.5'
 
 // [version, 'YYYY-MM-DD', one sentence], newest first.
 export const CHANGELOG = [
+  ['0.9.5', '2026-12-02', 'Stage flow buttons line up: next step, Back and Kill deal are equal-height buttons in one row under a rule.'],
   ['0.9.4', '2026-12-02', 'Redfin and Realtor.com buttons now land on the property’s own page (tested on 107 N Olive St).'],
   ['0.9.3', '2026-12-02', 'Quick links: Redfin opens the property’s own page, Street View opens the street-level view, and a new Realtor.com button.'],
   ['0.9.2', '2026-12-02', 'Deal page columns end level: Notes moves to the shorter column and grows to fill it.'],
