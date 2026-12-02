@@ -191,9 +191,9 @@ export function Menu({ label, icon, items, className = '', align = 'right' }) {
   )
   return (
     <div className={`menu-wrap ${className}`}>
-      <button ref={btn} type="button" className={`btn ghost sm ${open ? 'is-open' : ''}`} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined}
+      <button ref={btn} type="button" className={`btn ghost sm ${open ? 'is-open' : ''}`} aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined}
         onClick={() => (open ? close() : (setHi(0), setOpen(true)))} onKeyDown={key}>
-        {icon && <Icon name={icon} size={18} />}{label}<Icon name="chevron" size={15} />
+        {icon && <Icon name={icon} size={18} />}<span className="menu-label">{label}</span><Icon name="chevron" size={15} />
       </button>
       {open && (phone ? createPortal(<div className="sheet-scrim" onClick={() => close(false)}><div onClick={(e) => e.stopPropagation()}>{ul}</div></div>, document.body) : ul)}
     </div>
