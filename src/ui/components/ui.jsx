@@ -152,6 +152,51 @@ export function Select({ label, value, onChange, options, className = '', ariaLa
   )
 }
 
+// An actions menu: a button that opens a list of commands (same look as a Select's list; a bottom sheet on phones).
+// items: [{ id, label, icon?, hint?, onSelect }]
+export function Menu({ label, icon, items, className = '', align = 'right' }) {
+  const [open, setOpen] = useState(false)
+  const [hi, setHi] = useState(0)
+  const btn = useRef(null), list = useRef(null)
+  const id = useId()
+  const phone = typeof window !== 'undefined' && window.matchMedia('(max-width: 600px)').matches
+  const close = (refocus = true) => { setOpen(false); if (refocus) btn.current?.focus() }
+  const run = (it) => { close(false); it.onSelect() }
+  useBack(open, () => close(false))
+  useEffect(() => {
+    if (!open) return
+    const away = (e) => { if (!btn.current?.contains(e.target) && !list.current?.contains(e.target)) close(false) }
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [open])
+  const key = (e) => {
+    if (!open) { if (['ArrowDown', 'Enter', ' '].includes(e.key)) { e.preventDefault(); setHi(0); setOpen(true) } return }
+    if (e.key === 'Escape') { e.preventDefault(); close() }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(items.length - 1, h + 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(0, h - 1)) }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(items[hi]) }
+    else if (e.key === 'Tab') close(false)
+  }
+  const ul = (
+    <ul ref={list} id={id} role="menu" className={`menu action-menu ${align} ${phone ? 'sheet' : ''}`} aria-label={label}>
+      {items.map((it, i) => (
+        <li key={it.id} role="menuitem" data-hi={i === hi} className={`menu-item ${i === hi ? 'hi' : ''}`} onPointerEnter={() => setHi(i)} onClick={() => run(it)}>
+          {it.icon && <Icon name={it.icon} size={17} />}<span className="mi-t"><span>{it.label}</span>{it.hint && <small>{it.hint}</small>}</span>
+        </li>
+      ))}
+    </ul>
+  )
+  return (
+    <div className={`menu-wrap ${className}`}>
+      <button ref={btn} type="button" className={`btn ghost sm ${open ? 'is-open' : ''}`} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined}
+        onClick={() => (open ? close() : (setHi(0), setOpen(true)))} onKeyDown={key}>
+        {icon && <Icon name={icon} size={18} />}{label}<Icon name="chevron" size={15} />
+      </button>
+      {open && (phone ? createPortal(<div className="sheet-scrim" onClick={() => close(false)}><div onClick={(e) => e.stopPropagation()}>{ul}</div></div>, document.body) : ul)}
+    </div>
+  )
+}
+
 // Segmented switch: a small set of choices, one picked.
 export function Segmented({ value, onChange, options, label }) {
   return (

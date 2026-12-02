@@ -17,7 +17,7 @@ import { readDealRequest, parseRead } from '../../model/ai.js'
 import { askAI } from '../../storage/api.js'
 import { go, back } from '../nav.js'
 import { changeDeal } from '../undo.js'
-import { Icon, NumField, TextField, Select, Panel, Chip, ConfirmButton, Tip, Dialog } from '../components/ui.jsx'
+import { Icon, NumField, TextField, Select, Panel, Chip, ConfirmButton, Tip, Dialog, Menu } from '../components/ui.jsx'
 import { useAnalysis, VerdictChip, LookupButton } from '../components/deal.jsx'
 import RehabScope from '../components/RehabScope.jsx'
 
@@ -43,13 +43,15 @@ export default function Deal({ id }) {
       <div className="deal-top">
         <button type="button" className="btn ghost sm" onClick={() => back(deal.stage === 'lead' ? 'leads' : 'deals')}><Icon name="back" size={18} />Back</button>
         <div className="deal-top-acts">
-          <button type="button" className="btn ghost sm" title="Download this analysis as a CSV spreadsheet" onClick={() => {
-            const blob = new Blob([dealCsv(deal, a, state.settings)], { type: 'text/csv;charset=utf-8' })
-            const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: csvName(deal) })
-            document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-          }}><Icon name="download" size={18} />Export CSV</button>
-          {deal.strategy !== 'wholesale' && <button type="button" className="btn ghost sm" title="A one-page sheet for a lender or investor to quote a loan from. Print it or save it as a PDF." onClick={() => setFin(deal.strategy ? 'dialog' : 'pick')}><Icon name="file" size={18} />Financing request</button>}
-          <button type="button" className="btn ghost sm" title="A one-page summary of the selected strategy for an investor, lender or partner. Print it or save it as a PDF." onClick={() => (deal.strategy ? setPrinting(true) : setPicking(true))}><Icon name="file" size={18} />Deal report</button>
+          <Menu label="Download" icon="download" items={[
+            { id: 'report', label: 'Deal report', icon: 'file', hint: 'One page on the chosen strategy, for investors', onSelect: () => (deal.strategy ? setPrinting(true) : setPicking(true)) },
+            ...(deal.strategy !== 'wholesale' ? [{ id: 'fin', label: 'Financing request', icon: 'file', hint: 'For a lender or investor to quote a loan', onSelect: () => setFin(deal.strategy ? 'dialog' : 'pick') }] : []),
+            { id: 'csv', label: 'Export CSV', icon: 'download', hint: 'The full analysis, all four strategies', onSelect: () => {
+              const blob = new Blob([dealCsv(deal, a, state.settings)], { type: 'text/csv;charset=utf-8' })
+              const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: csvName(deal) })
+              document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+            } },
+          ]} />
           <button type="button" className={`btn ghost sm icon-only flag ${deal.flagged ? 'on' : ''}`} aria-pressed={deal.flagged} title={deal.flagged ? 'Pinned' : 'Pin'} aria-label={deal.flagged ? 'Unpin' : 'Pin'} onClick={() => upd({ flagged: !deal.flagged })}><Icon name="pin" size={19} /></button>
           <ConfirmButton confirm="Delete" title="Delete this deal?" message={deal.address || 'This deal'} label="Delete deal" className="sm icon-only" onConfirm={() => { changeDeal(dispatch, deal, { type: 'deal/remove', id }, `Deleted ${String(deal.address || 'deal').split(',')[0]}`); back('deals') }}><Icon name="trash" size={19} /></ConfirmButton>
         </div>

@@ -75,7 +75,7 @@ function brrrr(p) {
   const coc = cashLeft > 0.5 ? (cashFlow * 12 * 100) / cashLeft : null // null: no cash left in
   const checks = [
     { label: 'Cash flow', ok: cashFlow >= p.cashFlowTarget, text: `${usd(cashFlow)}/mo cash flow · target ${usd(p.cashFlowTarget)}` },
-    { label: 'Cash left in', ok: cashLeft <= p.maxCashLeft, text: cashLeft <= 0 ? `All cash back, plus ${usd(-cashLeft)}` : `${usd(cashLeft)} left in · max ${usd(p.maxCashLeft)}` },
+    { label: 'Cash left in', ok: cashLeft <= p.maxCashLeft, text: cashLeft <= 0.5 ? 'All your cash back at the refinance' : `${usd(cashLeft)} left in · max ${usd(p.maxCashLeft)}` },
   ]
   return {
     pass: checks.every((c) => c.ok), checks,

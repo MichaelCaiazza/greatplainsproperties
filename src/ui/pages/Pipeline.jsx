@@ -187,7 +187,7 @@ function Card({ d, a, onDrag }) {
       </div>
       <div className="card-sub">{[city, STAGE_DEFS[d.stage].phase === 'Executing' ? stageLabel(d.stage) : null].filter(Boolean).join(' · ')}</div>
       <div className="card-row">
-        {d.strategy ? <span className="tag">{strategyLabel(d.strategy)}</span> : <span className="row-sub">No strategy selected</span>}
+        {d.strategy ? <span className="tag">{strategyLabel(d.strategy)}</span> : <span className="row-sub nowrap" title="No strategy selected yet; showing the best one">{a.best ? `Best: ${strategyLabel(a.best)}` : 'No strategy yet'}</span>}
         <span className="card-key">{keyLine(d, a)}</span>
       </div>
       <div className="card-foot">
