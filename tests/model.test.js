@@ -539,3 +539,21 @@ test('a deal declined in the pipeline restores to the stage it was declined at',
   const back = { ...d, ...applyStep(d, st, {}) }
   assert.equal(back.stage, 'offer'); assert.equal(back.killedReason, '')
 })
+
+// ---- Tax and insurance estimators ----
+import { taxEstimate, insuranceEstimate, countyRate, rateFromMills } from '../src/model/estimators.js'
+test('Kansas tax and insurance estimators', () => {
+  near(rateFromMills(125), 1.4375, 1e-9) // 11.5% × 125 mills
+  // County record with the assessed value (11.5% of market): $1,150 bill on a $9,200 assessment = 125 mills
+  const c = countyRate({ propertyTaxes: 1150, taxAssessment: 9200 })
+  near(c.mills, 125, 1e-9); near(c.appraised, 80000, 1e-6); near(c.ratePct, 1.4375, 1e-9)
+  // …or with the appraised value: $1,150 on $80,000 = 1.4375%
+  near(countyRate({ propertyTaxes: 1150, taxAssessment: 80000 }).ratePct, 1.4375, 1e-9)
+  const t = taxEstimate({ property: { propertyTaxes: 1150, taxAssessment: 9200 }, purchase: 58000, arv: 253000 })
+  assert.deepEqual(t.rows.map((r) => [r.id, r.monthly]), [['county', 96], ['purchase', 69], ['arv', 303]])
+  assert.equal(taxEstimate({ purchase: 100000, arv: 200000, mills: 100 }).rows.find((r) => r.id === 'arv').monthly, 192) // 200k × 1.15% ÷ 12
+  assert.equal(taxEstimate({ arv: 200000 }).rateFrom, 'your default rate')
+  // Insurance on the Kansas averages: $100k → ~$2,057, $250k → ~$3,714, $500k → ~$6,504 a year
+  for (const [cov, yr] of [[100000, 2057], [250000, 3714], [500000, 6504]]) assert.ok(Math.abs(insuranceEstimate({ coverage: cov }).yearly - yr) <= 15, `${cov}`)
+  assert.equal(insuranceEstimate({ coverage: null }), null)
+})

@@ -5,6 +5,7 @@ import StageFlow from '../components/StageFlow.jsx'
 import DealReport from '../components/DealReport.jsx'
 import FinancingSheet, { FinancingDialog } from '../components/FinancingSheet.jsx'
 import { reportData } from '../../model/report.js'
+import { taxEstimate, insuranceEstimate, INS_SOURCE } from '../../model/estimators.js'
 import { buildScope } from '../../model/rehab.js'
 import { photoUrl } from '../../storage/api.js'
 import { useStore, useSync } from '../../state/store.jsx'
@@ -121,6 +122,59 @@ export default function Deal({ id }) {
 }
 
 
+// Tax and insurance estimators (like DealDesk's), for Kansas: the county bill, the tax at the price and after rehab
+// from the mill levy, and insurance from dwelling coverage. "Use" puts the figure in the deal. src/model/estimators.js
+function TaxInsurance({ deal, a, dispatch }) {
+  const [mills, setMills] = useState(null)
+  const [coverage, setCoverage] = useState(null)
+  const set = (key, v) => changeDeal(dispatch, deal, { type: 'deal/input', id: deal.id, key, value: v }, `${key === 'taxesMonthly' ? 'Property taxes' : 'Insurance'} set to ${usd(v)}/mo`)
+  const tax = taxEstimate({ property: deal.lookup?.property || {}, purchase: a.p.purchase, arv: a.p.arv, mills, defaultRatePct: a.p.taxRatePct })
+  const cov = coverage ?? a.p.arv ?? null
+  const ins = insuranceEstimate({ coverage: cov })
+  const using = (key, v) => deal.inputs[key] === v
+  return (
+    <details className="fold est">
+      <summary>Estimate taxes and insurance</summary>
+      <div className="est-grid">
+        <section>
+          <h4>Property tax</h4>
+          <div className="field-grid est-fields">
+            <NumField label="Mill levy" unit="mills" value={mills} onChange={setMills} placeholder={tax.county.mills ? String(Math.round(tax.county.mills)) : ''}
+              tip="On the county tax bill or the county treasurer’s site. Kansas: appraised value × 11.5% × mills ÷ 1,000." />
+          </div>
+          <p className="dim small">Rate {tax.ratePct.toFixed(2)}% of market value a year, from {tax.rateFrom}.</p>
+          <ul className="est-rows">
+            {tax.rows.map((r) => (
+              <li key={r.id}>
+                <span className="est-t"><b>{r.label}</b><span className="dim small">{r.sub}</span></span>
+                <span className="est-v">{usd(r.monthly)}/mo</span>
+                {using('taxesMonthly', r.monthly) ? <span className="chip good">In use</span> : <button type="button" className="btn sm" onClick={() => set('taxesMonthly', r.monthly)}>Use</button>}
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <h4>Insurance</h4>
+          <div className="field-grid est-fields">
+            <NumField label="Dwelling coverage" unit="$" value={coverage} onChange={setCoverage} placeholder={cov != null ? usd(cov).replace('$', '') : ''}
+              tip="What it would cost to rebuild, not the land. Blank uses the after-repair value. An agent can run a replacement-cost estimate." />
+          </div>
+          {ins ? (
+            <ul className="est-rows">
+              <li>
+                <span className="est-t"><b>Kansas average for this coverage</b><span className="dim small">{usd(ins.yearly)} a year. A landlord (DP-3) policy prices differently: get a quote before you commit.</span></span>
+                <span className="est-v">{usd(ins.monthly)}/mo</span>
+                {using('insuranceMonthly', ins.monthly) ? <span className="chip good">In use</span> : <button type="button" className="btn sm" onClick={() => set('insuranceMonthly', ins.monthly)}>Use</button>}
+              </li>
+            </ul>
+          ) : <p className="dim small">Needs an after-repair value or a coverage amount.</p>}
+          <p className="dim small est-src">{INS_SOURCE}</p>
+        </section>
+      </div>
+    </details>
+  )
+}
+
 // The address, edited in place: a text box that grows with the text (never a scrollbar) and keeps to one paragraph.
 function TitleInput({ value, onChange }) {
   const ref = useRef(null)
@@ -224,6 +278,7 @@ function Numbers({ deal, a, dispatch }) {
         ))}
       </div>
       <RehabEstimate deal={deal} dispatch={dispatch} />
+      <TaxInsurance deal={deal} a={a} dispatch={dispatch} />
       <details className="fold">
         <summary>Assumptions{overrides.length ? <span className="count">{overrides.length} changed</span> : null}</summary>
         {groups.map((g) => (
