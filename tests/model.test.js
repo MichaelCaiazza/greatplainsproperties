@@ -530,3 +530,12 @@ test('the scope of work spells out each line for contractors, grouped by area, b
   assert.equal(normalizeDeal(d).scope.roof.note, 'Check decking at the back')
   for (const k of ITEM_KEYS) for (const c of ['refresh', 'replace']) assert.ok(SPECS[k]?.[c], `${k} ${c} has a spec`)
 })
+
+test('a deal declined in the pipeline restores to the stage it was declined at', () => {
+  const s = normalizeSettings({})
+  const d = normalizeDeal({ address: '5 E', stage: 'killed', killedReason: 'seller backed out', stageHistory: [{ stage: 'lead', at: '2026-11-01T00:00:00Z' }, { stage: 'analyzing', at: '2026-11-02T00:00:00Z' }, { stage: 'offer', at: '2026-11-05T00:00:00Z' }, { stage: 'killed', at: '2026-11-09T00:00:00Z' }] })
+  const st = stepsFor(d, analyze(d, s)).primary
+  assert.equal(st.verb, 'Restore to Offer made'); assert.equal(st.to, 'offer')
+  const back = { ...d, ...applyStep(d, st, {}) }
+  assert.equal(back.stage, 'offer'); assert.equal(back.killedReason, '')
+})

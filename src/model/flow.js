@@ -54,7 +54,10 @@ export function stepsFor(deal, a, now = Date.now()) {
       : { primary: s('own', 'Mark owned', 'owned'), secondary: [], back }
     case 'refinanced': return { primary: s('own', 'Mark owned', 'owned'), secondary: [], back }
     case 'listed': return { primary: s('sold', 'Sold', 'sold', [F('salePrice', 'Sale price', 'money', deal.listPrice ?? round500(arv))]), secondary: [], back }
-    case 'killed': return { primary: s('restore', 'Restore to Leads', 'lead'), secondary: [], back: null }
+    case 'killed': { // back to where it was declined
+      const was = [...(deal.stageHistory || [])].reverse().find((h) => h.stage !== 'killed' && STAGE_DEFS[h.stage])?.stage || 'lead'
+      return { primary: s('restore', `Restore to ${was === 'lead' ? 'Leads' : STAGE_DEFS[was].label}`, was), secondary: [], back: null }
+    }
     default: return { primary: null, secondary: [], back }
   }
 }
