@@ -37,7 +37,7 @@ export function resolve(deal, settings = {}) {
   const rehab = take('rehab', ['actual', act.rehab], ['deal', inp.rehab])
   const countyTax = lk.property?.propertyTaxes > 0 ? lk.property.propertyTaxes / 12 : null
   const taxesMonthly = take('taxesMonthly', ['deal', inp.taxesMonthly], ['lookup', countyTax], ['rate', arv != null ? (arv * a.taxRatePct) / 1200 : null])
-  const insuranceMonthly = take('insuranceMonthly', ['deal', inp.insuranceMonthly], ['rate', arv != null ? (arv * a.insurancePct) / 1200 : null])
+  const insuranceMonthly = take('insuranceMonthly', ['deal', inp.insuranceMonthly], ['rate', arv != null ? (a.insBaseYr + (arv / 1000) * a.insPer1k) / 12 : null])
   for (const k of ASSUMPTION_KEYS) from[k] = inp[k] != null ? 'deal' : settings.assumptions?.[k] != null ? 'settings' : 'default'
   return { p: { ...a, purchase, arv, rent, rehab: rehab ?? 0, taxesMonthly: taxesMonthly ?? 0, insuranceMonthly: insuranceMonthly ?? 0 }, from, rehabGiven: rehab != null }
 }

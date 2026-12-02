@@ -181,7 +181,7 @@ test('ai: the brief carries the engine numbers; replies parse with or without fe
   const d = deal()
   const brief = dealBrief(d, analyze(d, {}))
   assert.match(brief, /Max offer by strategy/)
-  assert.match(brief, /- Flip: \$96,000/)
+  assert.match(brief, /- Flip: \$95,000/)
   const r = parseRead('Sure!\n```json\n{"take":"Solid.","risks":["Roof"],"verify":["Sewer scope"],"next":"Offer $85k"}\n```')
   assert.deepEqual(r, { take: 'Solid.', risks: ['Roof'], verify: ['Sewer scope'], next: 'Offer $85k' })
   assert.equal(parseRead('just words').take, 'just words')

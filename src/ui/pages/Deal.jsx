@@ -130,7 +130,7 @@ function TaxInsurance({ deal, a, dispatch }) {
   const set = (key, v) => changeDeal(dispatch, deal, { type: 'deal/input', id: deal.id, key, value: v }, `${key === 'taxesMonthly' ? 'Property taxes' : 'Insurance'} set to ${usd(v)}/mo`)
   const tax = taxEstimate({ property: deal.lookup?.property || {}, purchase: a.p.purchase, arv: a.p.arv, mills, defaultRatePct: a.p.taxRatePct })
   const cov = coverage ?? a.p.arv ?? null
-  const ins = insuranceEstimate({ coverage: cov })
+  const ins = insuranceEstimate({ coverage: cov, base: a.p.insBaseYr, per1k: a.p.insPer1k })
   const using = (key, v) => deal.inputs[key] === v
   return (
     <details className="fold est">
