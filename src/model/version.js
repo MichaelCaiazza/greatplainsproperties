@@ -1,9 +1,10 @@
 // The version lives here and only here. Every push to main bumps it: npm run bump -- "what changed" (tools/bump.mjs),
 // which also stamps package.json and the service worker (tools/stamp.mjs).
-export const VERSION = '0.9.7'
+export const VERSION = '0.10.0'
 
 // [version, 'YYYY-MM-DD', one sentence], newest first.
 export const CHANGELOG = [
+  ['0.10.0', '2026-12-05', 'Deal reports show a Street View photo of the house and an OpenStreetMap location map.'],
   ['0.9.7', '2026-12-02', 'Phone deal header: matching icon buttons, compact source, and the quick links as an even 3-column grid.'],
   ['0.9.6', '2026-12-02', 'Pages fill the screen beside the sidebar like Signal, and the rehab scope’s buttons line up (Add an item in the table, actions in one row).'],
   ['0.9.5', '2026-12-02', 'Stage flow buttons line up: next step, Back and Kill deal are equal-height buttons in one row under a rule.'],

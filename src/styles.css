@@ -1118,3 +1118,15 @@ kbd { font: 600 11.5px var(--font); color: var(--text-2); background: var(--soft
   .qlink-pair .qlink-edit { width: 34px; height: 38px; border-radius: 0 var(--r2) var(--r2) 0; background: var(--soft-2); }
 }
 .track { padding: 5px 4px 2px; }
+
+/* Report pictures: a Street View photo of the house beside a location map; either fills the row alone. */
+.rp-hero { display: flex; gap: 6pt; margin-bottom: 8pt; height: 2.1in; break-inside: avoid; }
+.rp-hero figure { position: relative; margin: 0; border-radius: 4pt; overflow: hidden; background: var(--rp-wash); }
+.rp-street { flex: 3 1 0; }
+.rp-street img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rp-map { flex: 2 1 0; }
+.rp-map img { position: absolute; width: 256px; height: 256px; max-width: none; }
+.rp-pin { position: absolute; left: 50%; top: 50%; width: 11pt; height: 11pt; margin: -5.5pt 0 0 -5.5pt; border-radius: 50%; background: var(--rp-copper); border: 2pt solid #fff; box-shadow: 0 0 0 .75pt rgba(0, 0, 0, .35); }
+.rp-hero figcaption { position: absolute; right: 0; bottom: 0; padding: 1.5pt 4pt; font-size: 6pt; color: #333; background: rgba(255, 255, 255, .8); border-top-left-radius: 3pt; }
+.rp-hero + .rp-photos img { height: 1.05in; }
+.rp-hero.solo { height: 1.5in; }

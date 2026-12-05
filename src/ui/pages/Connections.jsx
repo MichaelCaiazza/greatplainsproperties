@@ -45,6 +45,11 @@ export default function Connections() {
         {hosted && <div className="btn-row"><button type="button" className="btn" onClick={async () => { setAi('Testing…'); try { const r = await testAI(); setAi(`${r.reply} ${r.ms} ms.`) } catch (e) { setAi(e.message) } }}>Test</button>{ai && <span className="note quiet">{ai}</span>}</div>}
       </Panel>
 
+      <Panel title="Report pictures" tip="The deal report shows a Google Street View photo of the house and an OpenStreetMap location map. The map needs nothing. The photo needs a Google Maps key saved on the server as GOOGLE_MAPS_KEY (see SETUP.md)."
+        action={<Chip tone={!hosted ? 'quiet' : keys?.streetview ? 'good' : 'warn'}>{!hosted ? 'Deployed app only' : keys?.streetview ? 'Street View on' : 'Map only'}</Chip>}>
+        {hosted && <p className="dim">{keys?.streetview ? 'Reports get a Street View photo of the front of the house, credited to Google, plus a location map.' : 'Reports get a location map. Add a Google Maps key on the server to add a Street View photo of the house.'}</p>}
+      </Panel>
+
       <Panel title="Quick links" tip="Buttons on every deal that open its address on these sites.">
         <div className="switches">
           {LINKS.map(([k, l]) => <Switch key={k} checked={links[k]} label={l} onChange={(v) => dispatch({ type: 'settings/update', patch: { links: { ...links, [k]: v } } })} />)}

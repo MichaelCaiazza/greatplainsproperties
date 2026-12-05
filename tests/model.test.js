@@ -580,3 +580,14 @@ test('quick links: Redfin and Realtor.com land on the property, Street View at i
   assert.deepEqual(normalizeDeal({ place: { lat: 37.69, lng: -96.78, redfin: 'javascript:x', realtor: 'https://evil.com/x', for: a } }).place, { lat: 37.69, lng: -96.78, redfin: null, realtor: null, for: a, checked: false })
   assert.equal(normalizeDeal({ place: { lat: 200, lng: 5 } }).place.lat, null)
 })
+
+import { worldPixel, tilesAround } from '../src/model/osm.js'
+test('location map: tile math puts the point at the centre', () => {
+  const p = worldPixel(0, 0, 1)
+  assert.equal(p.x, 256); assert.ok(Math.abs(p.y - 256) < 1e-9)
+  const tiles = tilesAround(37.6914, -96.7808, 15, 360, 140) // Leon, KS
+  assert.ok(tiles.length >= 6 && tiles.length <= 12)
+  for (const t of tiles) assert.ok(t.dx > -256 - 360 && t.dx <= 360 && t.dy > -256 - 140 && t.dy <= 140 && /^https:\/\/tile\.openstreetmap\.org\/15\/\d+\/\d+\.png$/.test(t.src))
+  assert.ok(tiles.some((t) => t.dx <= 0 && t.dx > -256 && t.dy <= 0 && t.dy > -256)) // one tile holds the point
+  assert.deepEqual(tilesAround(NaN, 1, 15, 10, 10), [])
+})

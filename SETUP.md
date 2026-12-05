@@ -68,6 +68,7 @@ Workers & Pages › **greatplainsproperties** › Settings › **Variables and S
 |---|---|
 | `RENTCAST_KEY` | Your RentCast API key from app.rentcast.io › API. Or skip it and paste the key in the app under Settings › Connections. |
 | `TOKEN_KEY` | Any long random text. If set, a RentCast key saved from the app is stored encrypted. |
+| `GOOGLE_MAPS_KEY` | Optional. A Google Maps Platform API key with the **Street View Static API** enabled (restrict the key to that API). Adds a Street View photo of the house to the deal report; without it the report shows only the OpenStreetMap location map. Google's free monthly allowance covers normal use. |
 
 ## 5. Verify
 Private window › `https://<address>/` › Cloudflare Access asks for your email › enter the code it sends › the app opens and the tour starts.

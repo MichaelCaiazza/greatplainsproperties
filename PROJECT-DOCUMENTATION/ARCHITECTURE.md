@@ -73,3 +73,7 @@ never seen are sent up.
 ## What's deliberately not here
 
 Contacts, campaigns, loans, entities, deadlines, to-dos. Great Plains Properties does leads and deals only.
+
+## Report pictures (0.10.0)
+
+The deal report shows a Google Street View photo of the house (`/api/streetview`, worker/streetview.js, needs the `GOOGLE_MAPS_KEY` secret; the free metadata call checks imagery first, nothing is stored, credited "Street View © Google") beside an OpenStreetMap location map built from tiles (src/model/osm.js, `LocationMap` in DealReport.jsx, credited "© OpenStreetMap contributors"). Coordinates come from the deal's saved place or lookup; if neither, the report looks them up first. A picture that fails to load is dropped before printing. Listing photos from Zillow, Realtor.com or Redfin are never pulled: they belong to the listing's photographer or brokerage.

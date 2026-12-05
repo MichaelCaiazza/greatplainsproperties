@@ -54,4 +54,6 @@ export async function scanList(file) {
 }
 
 // Coordinates and the Redfin page for an address (worker/places.js).
+// A Street View photo of the house for the deal report (worker/streetview.js); 404 when there isn't one or it's off.
+export const streetViewUrl = (address, lat, lng) => `/api/streetview?${new URLSearchParams({ address: address || '', ...(Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : {}) })}`
 export async function getPlaces(address) { needHost(); return api(`places?address=${encodeURIComponent(address)}`) }

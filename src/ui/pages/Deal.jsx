@@ -15,7 +15,7 @@ import { REHAB_LEVELS, rehabEstimate, offerDraft, offerRequest, LINK_URL, needsP
 import { usd, shortDate } from '../../model/fmt.js'
 import { analyze, buyBoxChecks, strategyVerdict } from '../../model/analyze.js'
 import { readDealRequest, parseRead } from '../../model/ai.js'
-import { askAI, getPlaces } from '../../storage/api.js'
+import { askAI, getPlaces, streetViewUrl } from '../../storage/api.js'
 import { go, back } from '../nav.js'
 import { changeDeal } from '../undo.js'
 import { Icon, NumField, TextField, Select, Panel, Chip, ConfirmButton, Tip, Dialog, Menu } from '../components/ui.jsx'
@@ -54,6 +54,20 @@ export default function Deal({ id }) {
   const early = ['lead', 'analyzing', 'offer', 'killed'].includes(deal.stage) // the strategy can still change freely
   const chosen = a.strategies.find((s) => s.id === deal.strategy) || null
   const focusVerdict = chosen ? strategyVerdict(chosen, a.p.purchase) : a.verdict
+  // The report's pictures: a Street View photo of the house and a location map, which needs the coordinates. If they
+  // aren't known yet, look them up first (a few seconds at most), then open the report.
+  const hosted = sync.mode === 'live' || sync.mode === 'offline'
+  const savedPlace = deal.place?.for === deal.address ? deal.place : null
+  const coords = { lat: savedPlace?.lat ?? deal.lookup?.property?.lat ?? null, lng: savedPlace?.lng ?? deal.lookup?.property?.lng ?? null }
+  const openReport = async () => {
+    if (hosted && deal.address && !Number.isFinite(coords.lat) && !savedPlace?.checked) {
+      try {
+        const r = await Promise.race([getPlaces(deal.address), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 5000))])
+        upd({ place: { lat: r.lat, lng: r.lng, redfin: null, realtor: r.realtor, for: deal.address, checked: true } })
+      } catch {}
+    }
+    setPrinting(true)
+  }
 
   return (
     <div className="page deal">
@@ -61,7 +75,7 @@ export default function Deal({ id }) {
         <button type="button" className="btn ghost sm" onClick={() => back(deal.stage === 'lead' ? 'leads' : 'deals')}><Icon name="back" size={18} />Back</button>
         <div className="deal-top-acts">
           <Menu label="Download" icon="download" items={[
-            { id: 'report', label: 'Deal report', icon: 'file', hint: 'One page on the chosen strategy, for investors', onSelect: () => (deal.strategy ? setPrinting(true) : setPicking(true)) },
+            { id: 'report', label: 'Deal report', icon: 'file', hint: 'One page on the chosen strategy, for investors', onSelect: () => (deal.strategy ? openReport() : setPicking(true)) },
             ...(deal.strategy !== 'wholesale' ? [{ id: 'fin', label: 'Financing request', icon: 'file', hint: 'For a lender or investor to quote a loan', onSelect: () => setFin(deal.strategy ? 'dialog' : 'pick') }] : []),
             { id: 'csv', label: 'Export CSV', icon: 'download', hint: 'The full analysis, all four strategies', onSelect: () => {
               const blob = new Blob([dealCsv(deal, a, state.settings)], { type: 'text/csv;charset=utf-8' })
@@ -107,9 +121,10 @@ export default function Deal({ id }) {
       {fin === 'dialog' && <FinancingDialog deal={deal} a={a} strategy={deal.strategy} contact={state.settings.contact} onClose={() => setFin((f) => (f === 'dialog' ? null : f))} onPrint={(requests) => setFin({ requests })} />}
       {fin?.requests && <FinancingSheet deal={deal} a={a} strategy={deal.strategy} requests={fin.requests} contact={state.settings.contact} onDone={() => setFin(null)}
         scope={buildScope({ photos: deal.photos, picks: deal.scope, house: houseOf(deal), costs: state.settings.rehabCosts, contingencyPct: a.p.rehabContingency ?? DEFAULTS.rehabContingency })} />}
-      {picking && <ReportStrategy a={a} onClose={() => setPicking(false)} onPick={(id) => { upd({ strategy: id }); setPrinting(true) }} />}
+      {picking && <ReportStrategy a={a} onClose={() => setPicking(false)} onPick={(id) => { upd({ strategy: id }); openReport() }} />}
       {printing && <DealReport onDone={() => setPrinting(false)} data={reportData(deal, a, { scope: buildScope({ photos: deal.photos, picks: deal.scope, house: houseOf(deal), costs: state.settings.rehabCosts, contingencyPct: a.p.rehabContingency ?? DEFAULTS.rehabContingency }) })}
-        photos={sync.mode === 'live' || sync.mode === 'offline' ? [...deal.photos].sort((x, y) => (y.tags?.room === 'exterior') - (x.tags?.room === 'exterior')).slice(0, 3).map((p) => photoUrl(deal.id, p.id)) : []} />}
+        streetView={hosted && deal.address ? streetViewUrl(deal.address, coords.lat, coords.lng) : null} coords={coords}
+        photos={hosted ? [...deal.photos].sort((x, y) => (y.tags?.room === 'exterior') - (x.tags?.room === 'exterior')).slice(0, 3).map((p) => photoUrl(deal.id, p.id)) : []} />}
     </div>
   )
 }

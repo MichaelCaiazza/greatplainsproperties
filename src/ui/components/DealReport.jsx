@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { usd } from '../../model/fmt.js'
+import { tilesAround } from '../../model/osm.js'
 
 const shortDate = (d) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '')
 
@@ -18,9 +19,11 @@ export function PrintSheet({ fileName, onDone, children }) {
     document.body.classList.add('printing')
     window.addEventListener('afterprint', finish, { once: true })
     const imgs = [...(root.current?.querySelectorAll('img') || [])]
-    const ready = Promise.race([Promise.all(imgs.map((i) => (i.complete ? null : i.decode().catch(() => null)))), new Promise((r) => setTimeout(r, 4000))])
+    const ready = Promise.race([Promise.all(imgs.map((i) => (i.complete ? null : i.decode().catch(() => null)))), new Promise((r) => setTimeout(r, 6000))])
     const fonts = document.fonts?.ready || Promise.resolve()
-    Promise.all([ready, fonts]).then(() => { setTimeout(() => { try { window.print() } catch {} ; if (!('onafterprint' in window)) finish() }, 60) })
+    // A picture that may not exist (no Street View there, or not set up) is left off rather than printed broken.
+    const dropMissing = () => root.current?.querySelectorAll('[data-optional]').forEach((el) => { const i = el.querySelector('img'); if (!i || !i.complete || !i.naturalWidth) { el.style.display = 'none'; el.parentElement?.classList.add('solo') } })
+    Promise.all([ready, fonts]).then(() => { dropMissing(); setTimeout(() => { try { window.print() } catch {} ; if (!('onafterprint' in window)) finish() }, 60) })
     const guard = setTimeout(finish, 120000)
     return () => { clearTimeout(guard); window.removeEventListener('afterprint', finish); document.title = title; document.body.classList.remove('printing') }
   }, [])
@@ -36,7 +39,20 @@ export function SheetHead({ kicker, date }) {
   )
 }
 
-export default function DealReport({ data, photos = [], onDone }) {
+// Where the property sits: OpenStreetMap tiles around it with a pin, credited as OpenStreetMap's policy asks.
+export function LocationMap({ lat, lng, zoom = 15 }) {
+  const tiles = tilesAround(lat, lng, zoom, 360, 140)
+  if (!tiles.length) return null
+  return (
+    <figure className="rp-map">
+      {tiles.map((t) => <img key={t.key} src={t.src} alt="" style={{ left: `calc(50% + ${t.dx}px)`, top: `calc(50% + ${t.dy}px)` }} />)}
+      <span className="rp-pin" />
+      <figcaption>© OpenStreetMap contributors</figcaption>
+    </figure>
+  )
+}
+
+export default function DealReport({ data, photos = [], streetView = null, coords = null, onDone }) {
   const d = data
   const rent = d.comps.kind === 'rent'
   return (
@@ -47,6 +63,13 @@ export default function DealReport({ data, photos = [], onDone }) {
         <h1>{d.street}</h1>
         <p>{[d.place, ...d.facts].filter(Boolean).join('  ·  ')}</p>
       </section>
+
+      {(streetView || Number.isFinite(coords?.lat)) && (
+        <div className={`rp-hero ${streetView ? '' : 'solo'}`}>
+          {streetView && <figure className="rp-street" data-optional><img src={streetView} alt="" /><figcaption>Street View © Google</figcaption></figure>}
+          {Number.isFinite(coords?.lat) && <LocationMap lat={coords.lat} lng={coords.lng} />}
+        </div>
+      )}
 
       {photos.length > 0 && <div className={`rp-photos n${photos.length}`}>{photos.map((src) => <img key={src} src={src} alt="" />)}</div>}
 

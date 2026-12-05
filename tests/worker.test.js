@@ -257,3 +257,20 @@ test('places: coordinates from OpenStreetMap, the Realtor.com page from its addr
   assert.deepEqual(await none.json(), { lat: null, lng: null, realtor: null })
   assert.equal((await handlePlaces(null, new URL('https://x/api/places'))).status, 400)
 })
+
+import { handleStreetView, streetViewLocation } from '../worker/streetview.js'
+test('street view: off without a key, asks Google about the address, 404 where there is no imagery', async () => {
+  const u = (q) => new URL(`https://x/api/streetview?${q}`)
+  const off = await handleStreetView(null, {}, u('address=1%20Main'))
+  assert.equal(off.status, 404); assert.equal((await off.json()).off, true)
+  assert.equal(streetViewLocation(u('address=107%20N%20Olive%20St&lat=37.6&lng=-96.8')), '107 N Olive St')
+  assert.equal(streetViewLocation(u('address=&lat=37.6&lng=-96.8')), '37.6,-96.8')
+  assert.equal(streetViewLocation(u('lat=200&lng=1')), '')
+  const asked = []
+  const fake = async (url) => { asked.push(url); return url.includes('/metadata') ? new Response(JSON.stringify({ status: 'OK' })) : new Response('JPEG', { headers: { 'content-type': 'image/jpeg' } }) }
+  const r = await handleStreetView(null, { GOOGLE_MAPS_KEY: 'k' }, u('address=107%20N%20Olive%20St'), fake)
+  assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg'); assert.equal(await r.text(), 'JPEG')
+  assert.ok(asked[0].includes('location=107%20N%20Olive%20St') && asked[1].includes('source=outdoor'))
+  const none = await handleStreetView(null, { GOOGLE_MAPS_KEY: 'k' }, u('address=x'), async () => new Response(JSON.stringify({ status: 'ZERO_RESULTS' })))
+  assert.equal(none.status, 404)
+})

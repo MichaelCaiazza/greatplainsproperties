@@ -1,5 +1,5 @@
 // Great Plains Properties service worker: the app opens offline; data and sign-in are never cached.
-const CACHE = 'gppdeals-v0.9.7'
+const CACHE = 'gppdeals-v0.10.0'
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/brand/key-green.png', '/brand/key-cream.png']
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com']
 
